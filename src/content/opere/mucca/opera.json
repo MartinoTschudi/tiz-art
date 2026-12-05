@@ -1,0 +1,19 @@
+{
+  "titolo": "Mucca",
+  "anno": 2026,
+  "larghezza": null,
+  "altezza": null,
+  "tecnica": "",
+  "collezione": "",
+  "colore": null,
+  "testo": "",
+  "immagini": [
+    "./01-qp8beb.jpg",
+    "./02-2nksk0.jpg"
+  ],
+  "ordine": 0,
+  "inEvidenza": false,
+  "pubblicata": true,
+  "creataIl": "2026-12-05T20:14:17.044Z",
+  "aggiornataIl": "2026-12-05T20:14:17.044Z"
+}
