@@ -44,5 +44,8 @@ export const routes = {
   contattiOpera: (slug: string) => withBase(`contatti/?opera=${encodeURIComponent(slug)}`),
   /** The form's success page for visitors without JS (Web3Forms redirects there; noindex). */
   contattiGrazie: withBase('contatti/grazie/'),
+  /** Tiziana's admin (public/admin/, its index.html is served at /admin/): the quiet «Accedi» in the
+   *  footer. Not a page of the site: no sitemap entry, robots disallows it (CONTRACTS 5.1). */
+  admin: withBase('admin/'),
 } as const;
 

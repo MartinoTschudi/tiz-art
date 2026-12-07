@@ -8,6 +8,7 @@ import { PROFILE } from '../drafts.js';
 import { existingPhoto, readyPhoto, newPhoto, releasePhoto, toSavePhoto, photosReady } from '../photos.js';
 import { pickerButtons, photoMedia } from './photo-ui.js';
 import { saveProgress } from './form.js';
+import { helpButton } from './guida.js';
 
 /** Portrait of a stored profile draft: null (none) | { ref } (already online) | prepared photo. */
 function storedPortrait(p) {
@@ -189,7 +190,8 @@ export function renderProfile(app, { stored = null } = {}) {
   const el = h(
     'div',
     { class: 'screen' },
-    topbar({ title: 'Profilo', subtitle: 'Pagina «Chi sono»', onBack: goBack, backLabel: 'Torna alle opere' }),
+    // «?»: app.js keeps this very screen in memory while she reads the Guida.
+    topbar({ title: 'Profilo', subtitle: 'Pagina «Chi sono»', onBack: goBack, backLabel: 'Torna alle opere', actions: [helpButton('profilo')] }),
     h(
       'main',
       { class: 'content form' },

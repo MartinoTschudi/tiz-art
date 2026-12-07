@@ -15,6 +15,9 @@
  *      #/ list · #/nuova new work · #/opera/<slug> edit · #/profilo · #/fatto success ·
  *      #/collezioni the collections · #/collezione-nuova · #/collezione/<slug> one collection
  *    (<slug> = collezioneSlug of its name, the same as its anchor on the site, /opere/#serie-<slug>)
+ *      #/guida the Guida's topics · #/guida/<topic> one topic, step by step (screens/guida.js)
+ *    The login screens are not routed, except the Guida: it needs no data, so the login links to it.
+ *    The work form or the profile she leaves with its «?» stays in memory and comes back as it was.
  *  - Unsaved work stays on the phone (IndexedDB, drafts.js): the new work, and changes to an existing
  *    work or to the profile. Leaving a screen in any way (back swipe, reload, expired key) keeps them.
  *    The short collection form keeps nothing: its back arrow asks before losing changes.
@@ -38,6 +41,8 @@ import {
 import { renderProfile } from './screens/profile.js';
 import { renderDone } from './screens/done.js';
 import { renderCollezioni, renderCollezione, SERIE_PAGE, seriePage } from './screens/collezioni.js';
+import { renderGuida, GUIDA_HASH } from './screens/guida.js';
+import { topicById } from './guida-testi.js';
 
 const SESSION_KEY = 'tiz-admin:session';
 // <user>.github.io is one origin shared by every GitHub Pages site of the account, so a script on
@@ -46,6 +51,8 @@ const SESSION_KEY = 'tiz-admin:session';
 const SHARED_ORIGIN = /\.github\.io\.?$/i.test(location.hostname);
 const EMAIL_KEY = 'tiz-admin:email'; // last e-mail used on this device (pre-filled on the login)
 const PUBLISH_GUESS_MS = 3 * 60 * 1000; // a key that cannot read Actions: assume a publish takes 3 minutes
+// «Non ricordi come si fa?» on «Le mie opere» until she closes it or opens the Guida from it (this device only)
+const GUIDE_NOTICE_KEY = 'tiz-admin:guida-avviso-chiuso';
 
 const env = resolveEnv(location);
 const root = document.getElementById('app');
@@ -69,6 +76,12 @@ const state = {
 
 let currentView = null;
 let deployTimer = null;
+let loginMessage = ''; // what the login screen said, shown again when she comes back from the Guida
+// The work form or the profile she left with its «?»: { hash, view, scroll }. Shown again as it was when
+// she comes back to that address, so nothing is rebuilt from IndexedDB (a photo still «Preparo…» is not
+// kept there yet, and the old screen's late callbacks would overwrite the new one's draft).
+let parked = null;
+let guideNoticeClosed = false; // also when this browser cannot remember it
 
 /* ---------- storage (private mode can make it throw) ---------- */
 
@@ -126,8 +139,9 @@ function readSession() {
 /* ---------- views ---------- */
 
 function mount(view, { keepScroll = false } = {}) {
-  // Leaving a screen in any way (also a back swipe) keeps its unsaved changes: say so.
-  const leaving = currentView && currentView.leaving ? currentView.leaving() : null;
+  // Leaving a screen in any way (also a back swipe) keeps its unsaved changes: say so. Not on the way
+  // to the Guida: she comes straight back to them.
+  const leaving = currentView && currentView.leaving && view.name !== 'guida' ? currentView.leaving() : null;
   flushDrafts();
   currentView = view;
   root.replaceChildren(view.el);
@@ -177,9 +191,10 @@ function replaceHash(hash) {
   location.replace(hash);
 }
 
-function back() {
+/** Back to the previous admin page, else to `fallback` (also used directly as a click handler). */
+function back(fallback = '#/') {
   if (navIndex > 0) history.back();
-  else replaceHash('#/');
+  else replaceHash(typeof fallback === 'string' ? fallback : '#/');
 }
 
 function currentRoute() {
@@ -263,10 +278,41 @@ function showCollezione(slug) {
 
 let lastRoutedHash = null;
 
+/** «Guida» (menu or one topic); it remembers whether the topic was opened from the menu. */
+function showGuida(topicId, previousHash) {
+  if (topicId && !topicById(topicId)) return replaceHash(GUIDA_HASH);
+  if (currentView && (currentView.name === 'form' || currentView.name === 'profile') && previousHash) {
+    parked = { hash: previousHash, view: currentView, scroll: window.scrollY };
+  }
+  mount(renderGuida(app, { topicId, fromMenu: previousHash === GUIDA_HASH }));
+}
+
 function route() {
-  if (!state.store) return; // the login screens are not routed
-  lastRoutedHash = location.hash;
+  const previousHash = lastRoutedHash;
   const { page, arg } = currentRoute();
+  if (page === 'guida') {
+    lastRoutedHash = location.hash;
+    return showGuida(arg, previousHash);
+  }
+  if (!state.store) {
+    // The login screens are not routed. Coming back from the Guida shows the login again.
+    if (currentView && currentView.name === 'guida') {
+      lastRoutedHash = location.hash;
+      showLogin(loginMessage);
+    }
+    return;
+  }
+  lastRoutedHash = location.hash;
+  if (parked) {
+    const back = parked;
+    parked = null;
+    if (back.hash === location.hash && currentView && currentView.name === 'guida' && state.data) {
+      mount(back.view, { keepScroll: true });
+      window.scrollTo(0, back.scroll);
+      if (back.view.onDeploy) back.view.onDeploy(state.deploy);
+      return;
+    }
+  }
   if (page === 'fatto') {
     return state.lastResult ? mount(renderDone(app, state.lastResult)) : replaceHash('#/');
   }
@@ -585,6 +631,7 @@ async function fetchAuthConfig() {
 }
 
 async function showLogin(message = '') {
+  loginMessage = message;
   mount(loadingView());
   let config;
   try {
@@ -634,6 +681,7 @@ async function login(email, password) {
   }
   storageSet(EMAIL_KEY, normalizeEmail(email));
   offerToSavePassword(email.trim(), password);
+  loginMessage = '';
   start(store);
 }
 
@@ -647,6 +695,7 @@ function start(store) {
 
 function resetState() {
   clearTimeout(deployTimer);
+  parked = null;
   if (state.store) state.store.dispose();
   Object.assign(state, {
     store: null, data: null, loading: null, loadError: null, deploy: null, publishingSince: 0, lastResult: null,
@@ -663,6 +712,9 @@ function expire() {
   forgetSession();
   resetState();
   progress.hide();
+  // On the Guida the login must not keep its address: its «Come si usa l’admin?» (#/guida) would then
+  // change nothing, and the Guida's back arrow would lead to a topic instead of the login.
+  if (currentRoute().page === 'guida') history.replaceState(history.state, '', location.pathname + location.search);
   showLogin(KEY_INVALID_MESSAGE);
 }
 
@@ -704,6 +756,12 @@ const app = {
   discardDraft,
   discardEdit,
   sitePage,
+  /** «Non ricordi come si fa?» on «Le mie opere»: shown until she closes it (remembered on this device only). */
+  guideNotice: () => !guideNoticeClosed && storageGet(GUIDE_NOTICE_KEY) !== '1',
+  closeGuideNotice() {
+    guideNoticeClosed = true;
+    storageSet(GUIDE_NOTICE_KEY, '1');
+  },
 };
 
 /* ---------- boot ---------- */
@@ -750,6 +808,7 @@ function boot() {
 
   const session = readSession();
   if (session) start(new Store(session, env));
+  else if (currentRoute().page === 'guida') route(); // the Guida opened (or reloaded) before the login
   else showLogin();
 }
 
