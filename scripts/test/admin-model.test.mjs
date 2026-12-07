@@ -112,6 +112,21 @@ describe('what she types', () => {
     assert.match(bad.errors.titolo, /titolo/);
   });
 
+  test('a work without a title: «Senza titolo n. N», N after the highest one used', () => {
+    assert.equal(m.untitledName([]), 'Senza titolo n. 1');
+    assert.equal(m.untitledName(['Estasi', 'Senza titolo n. 1', 'Senza titolo n. 4', 'Senza titolo n. 2']), 'Senza titolo n. 5');
+    assert.equal(m.untitledName(['Senza titolo', 'Senza titolo n. 3 bis', 'senza titolo n. 9', null]), 'Senza titolo n. 1');
+    assert.ok(m.isUntitledName('Senza titolo n. 12'));
+    assert.ok(!m.isUntitledName('Senza titolo') && !m.isUntitledName('Senza titolo n. 3 bis') && !m.isUntitledName(null));
+    const base = { titolo: '  ', anno: '2008', larghezza: '', altezza: '', tecnica: '', collezione: '', testo: '' };
+    assert.equal(m.parseOperaForm(base, { untitled: 'Senza titolo n. 2' }).fields.titolo, 'Senza titolo n. 2');
+    assert.equal(m.parseOperaForm({ ...base, titolo: 'Notturno' }, { untitled: 'Senza titolo n. 2' }).fields.titolo, 'Notturno');
+    assert.deepEqual(Object.keys(m.parseOperaForm(base).errors), ['titolo'], 'without a fallback the title stays required');
+    const name = m.untitledName(['Senza titolo n. 9']);
+    assert.ok(name.length <= m.LIMITS.titolo && m.isValidSlug(m.slugify(name)));
+    assert.equal(m.slugify(name), 'senza-titolo-n-10');
+  });
+
   test('colore: one of the five names, or "" / missing = automatico (null)', () => {
     assert.deepEqual(m.COLORI, ['ocra', 'rosso', 'terracotta', 'ottanio', 'blu']);
     for (const name of m.COLORI) assert.deepEqual(m.parseColore(name), { value: name });

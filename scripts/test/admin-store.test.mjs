@@ -253,6 +253,26 @@ describe('Store: artworks', () => {
     assert.equal(assertValidFolder('istinto').pubblicata, false);
   });
 
+  test('title left empty: «Senza titolo n. N» numbered over the works at the commit; an untitled work keeps its name', async () => {
+    const untitled = () => fields({ titolo: '', collezione: '' });
+    const first = await store.saveOpera({ slug: null, fields: untitled(), photos: [upload(1)] });
+    assert.equal(first.opera.titolo, 'Senza titolo n. 1');
+    assert.equal(first.slug, 'senza-titolo-n-1');
+    assert.equal(assertValidFolder(first.slug).titolo, 'Senza titolo n. 1');
+    // another device saves one meanwhile: this phone's list is stale, the commit still gets the next number
+    await makeStore().saveOpera({ slug: null, fields: untitled(), photos: [upload(2)] });
+    const third = await store.saveOpera({ slug: null, fields: untitled(), photos: [upload(3)] });
+    assert.equal(third.opera.titolo, 'Senza titolo n. 3');
+    // editing an untitled work with the title still empty keeps its own name and number
+    const kept = await store.saveOpera({ slug: first.slug, fields: { ...untitled(), anno: 2008 }, photos: [{ file: first.opera.immagini[0].slice(2) }], base: first.opera.aggiornataIl });
+    assert.equal(kept.opera.titolo, 'Senza titolo n. 1');
+    assert.equal(kept.opera.anno, 2008);
+    // a titled work whose title is cleared gets the next free number
+    const renamed = await store.saveOpera({ slug: 'istinto', fields: untitled(), photos: [{ file: '01.jpg' }] });
+    assert.equal(renamed.opera.titolo, 'Senza titolo n. 4');
+    assert.equal(renamed.slug, 'istinto', 'the slug never changes');
+  });
+
   test('invalid data never reaches GitHub (validated before the commit)', async () => {
     const before = mock.log().length;
     await assert.rejects(() => store.saveOpera({ slug: null, fields: fields({ anno: 1700 }), photos: [upload(1)] }), /Non posso salvare/);

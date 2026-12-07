@@ -368,9 +368,13 @@ Saving twice must never do harm:
    (multiple); each photo is resized in the browser (≤ 2400 px, JPEG 0.88, orientation applied, EXIF/GPS
    dropped by re-encoding); "Fai copertina" button to make one the first (the first shows "★ Copertina");
    "×" to remove (after a confirmation sheet "Togliere questa foto?"); "Raddrizza" (§7.5a) and the switch "Colori più vivi" (§7.5b, on by default) under every
-   new photo. Fields: Titolo*,
-   Anno (default current year), Larghezza cm, Altezza cm, Tecnica (datalist from existing values),
-   Collezione (datalist from existing values), Testo (textarea that grows with its text; a character
+   new photo. Fields: Titolo (may be left empty: the work is then named «Senza titolo n. N», N = the
+   highest N among the other works' «Senza titolo n. N» titles + 1, chosen by the save from the works at
+   the commit, never pinned in the draft; the hint shows the name it will get; a work already called
+   «Senza titolo n. N» keeps its name; the file always has a title, §4.1),
+   Anno (default current year; hint: the year it was painted, not uploaded), Larghezza cm, Altezza cm,
+   Tecnica (datalist from existing values),
+   Collezione (datalist from existing values; empty = a work outside any series), Testo (textarea that grows with its text; a character
    counter only near the limit), "Colore della pennellata" (radio buttons drawn as large
    swatches with their names: Automatico (default, `null`) · Ocra · Rosso · Terracotta · Ottanio · Blu),
    "In evidenza in home" toggle (hint: the first 3 make the home composition),

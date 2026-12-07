@@ -139,13 +139,42 @@ export function formatMisure(larghezza, altezza) {
   return `${formatNumber(larghezza)} × ${formatNumber(altezza)} cm`;
 }
 
+/* ---------- works without a title ---------- */
+
+/** «Senza titolo n. 1», «Senza titolo n. 2»…: the name of a work saved with an empty title. */
+const SENZA_TITOLO_RE = /^Senza titolo n\. (\d+)$/;
+
+/** True for a name given by untitledName («Senza titolo n. 3»). */
+export function isUntitledName(title) {
+  return SENZA_TITOLO_RE.test(String(title ?? ''));
+}
+
+/**
+ * The name for the next work saved without a title: «Senza titolo n. N», N = the highest number
+ * among `titles` + 1. Only the works that exist count: once the highest one is deleted or renamed,
+ * its number can be given again (store.saveOpera picks it from the works at the commit, so two
+ * works saved one after the other never get the same one).
+ * @param {string[]} titles the titles of the other works
+ */
+export function untitledName(titles) {
+  let highest = 0;
+  for (const title of titles) {
+    const match = SENZA_TITOLO_RE.exec(String(title ?? ''));
+    if (match) highest = Math.max(highest, Number(match[1]));
+  }
+  return `Senza titolo n. ${highest + 1}`;
+}
+
 /**
  * Form values (strings and booleans as typed) → clean artwork fields, or errors by field name.
+ * `untitled` (see untitledName) is the title used when she leaves it empty; without it an empty
+ * title is an error. The form uses it to validate and to compare; the name that is written is
+ * chosen again by store.saveOpera at the commit.
  * @returns {{fields: object|null, errors: Record<string, string>}}
  */
-export function parseOperaForm(form) {
+export function parseOperaForm(form, { untitled = '' } = {}) {
   const errors = {};
-  const titolo = cleanLine(form.titolo);
+  const titolo = cleanLine(form.titolo) || untitled;
   if (!titolo) errors.titolo = 'Scrivi il titolo dell’opera.';
   else if (titolo.length > LIMITS.titolo) errors.titolo = `Il titolo può avere al massimo ${LIMITS.titolo} caratteri.`;
   const anno = parseAnno(form.anno);

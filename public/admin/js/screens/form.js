@@ -11,7 +11,7 @@
  * reopened: a back swipe, a reload or an expired key never throws them away.
  */
 import { h, icon, topbar, stickyBar, confirmSheet, toast, progress, siteButton, autoGrow } from '../ui.js';
-import { MAX_IMMAGINI, LIMITS, COLORI, parseOperaForm, parseMisura, formatNumber } from '../model.js';
+import { MAX_IMMAGINI, LIMITS, COLORI, parseOperaForm, parseMisura, formatNumber, untitledName, isUntitledName } from '../model.js';
 import { workKey } from '../drafts.js';
 import { existingPhoto, readyPhoto, newPhoto, releasePhoto, toSavePhoto, photosReady, canStraighten, isStraightened, restoreWhole, hasColours, canSwitchColours, setColours } from '../photos.js';
 import { pickerButtons, photoMedia } from './photo-ui.js';
@@ -125,6 +125,12 @@ export function renderForm(app, { opera, draft, restored = false }) {
   const isNew = !opera;
   const opere = app.state.data.opere;
   const base = isNew ? null : opera.data.aggiornataIl; // the version this form started from
+  // The title this work gets if she leaves «Titolo» empty: a work already called «Senza titolo n. N»
+  // keeps its name, any other gets the next number (shown in the hint; store.saveOpera picks the
+  // number again from the works at the commit, so it is never pinned in the draft).
+  const untitled = !isNew && isUntitledName(opera.data.titolo)
+    ? opera.data.titolo
+    : untitledName(opere.filter((o) => isNew || o.slug !== opera.slug).map((o) => o.data.titolo));
   const errorEls = {};
   const sections = {};
   let closed = false; // saved, deleted or thrown away: nothing left to keep
@@ -357,7 +363,7 @@ export function renderForm(app, { opera, draft, restored = false }) {
 
   /* ---------- fields ---------- */
 
-  const titolo = textInput('titolo', { maxlength: String(LIMITS.titolo), autocapitalize: 'sentences', required: true });
+  const titolo = textInput('titolo', { maxlength: String(LIMITS.titolo), autocapitalize: 'sentences' });
   const anno = textInput('anno', { inputmode: 'numeric', pattern: '[0-9]*', maxlength: '4', autocomplete: 'off' });
   const larghezza = textInput('larghezza', { inputmode: 'decimal', autocomplete: 'off', placeholder: 'es. 100' });
   const altezza = textInput('altezza', { inputmode: 'decimal', autocomplete: 'off', placeholder: 'es. 140' });
@@ -449,7 +455,7 @@ export function renderForm(app, { opera, draft, restored = false }) {
   /* ---------- validation & change detection ---------- */
 
   function validate() {
-    const { fields, errors } = parseOperaForm(draft.fields);
+    const { fields, errors } = parseOperaForm(draft.fields, { untitled });
     if (!draft.photos.length) errors.foto = 'Aggiungi almeno una foto.';
     else if (draft.photos.some((p) => p.status === 'error')) errors.foto = 'Una foto non si può usare: toglila con ×.';
     for (const name of FIELD_ORDER) showError(name, errors[name] || '');
@@ -465,7 +471,7 @@ export function renderForm(app, { opera, draft, restored = false }) {
 
   function isDirty() {
     if (isNew) return false; // a new work is kept as a draft
-    const { fields } = parseOperaForm(draft.fields);
+    const { fields } = parseOperaForm(draft.fields, { untitled });
     if (!fields) return true;
     const d = opera.data;
     const changedField = Object.keys(fields).some((k) => fields[k] !== d[k]);
@@ -500,7 +506,8 @@ export function renderForm(app, { opera, draft, restored = false }) {
     if (!fields) return;
     // An `outdated` file (e.g. saved before «Colore» existed) is rewritten even without a change.
     if (!isNew && !isDirty() && !opera.outdated) return toast('Nessuna modifica da salvare.');
-    await runSave(fields);
+    // Empty title: store.saveOpera names the work «Senza titolo n. N» from the works at the commit.
+    await runSave(String(draft.fields.titolo).trim() ? fields : { ...fields, titolo: '' });
   }
 
   async function runDelete() {
@@ -617,12 +624,12 @@ export function renderForm(app, { opera, draft, restored = false }) {
       notice,
       sulSito,
       sections.foto,
-      field('titolo', h('span', {}, 'Titolo ', h('span', { class: 'required', 'aria-hidden': 'true' }, '*')), titolo),
-      field('anno', 'Anno', anno, { optional: true }),
+      field('titolo', 'Titolo', titolo, { hint: `Se il quadro non ha un titolo, lascia vuoto: si chiamerà «${untitled}».` }),
+      field('anno', 'Anno', anno, { optional: true, hint: 'L’anno in cui hai dipinto il quadro, anche se lo carichi oggi.' }),
       misure,
       field('tecnica', 'Tecnica', tecnica, { optional: true, hint: 'Scrivi o scegli tra quelle già usate.' }),
       datalist('list-tecnica', suggestions(opere, 'tecnica')),
-      field('collezione', 'Collezione', collezione, { optional: true, hint: 'Il nome della serie. Scrivi o scegli tra quelle già usate.' }),
+      field('collezione', 'Collezione', collezione, { optional: true, hint: 'Il nome della serie. Scrivi o scegli tra quelle già usate. Se il quadro non fa parte di una serie, lascia vuoto.' }),
       datalist('list-collezione', suggestions(opere, 'collezione')),
       field('testo', 'Testo', testo, { optional: true, hint: 'Per andare a capo con un nuovo paragrafo lascia una riga vuota.', after: testoCount }),
       colorePicker(),
