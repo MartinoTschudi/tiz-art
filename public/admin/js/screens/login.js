@@ -1,6 +1,6 @@
 /**
  * Screens shown before login: "Accedi", "not configured yet" and a generic message with one
- * action (e.g. no connection → "Riprova").
+ * action (e.g. no connection → "Riprova"). The login links to the Guida (#/guida, no login needed).
  */
 import { h, icon, busy } from '../ui.js';
 
@@ -79,6 +79,7 @@ export function renderLogin(app, { message = '', email = '' } = {}) {
     brand({ title: 'Ciao Tiziana!', sub: 'TIZ · Admin del sito', heading: 'h1' }),
     message ? h('p', { class: 'notice notice-warn', role: 'alert' }, message) : null,
     form,
+    h('p', { class: 'guida-login' }, h('a', { href: '#/guida' }, icon('help'), 'Come si usa l’admin?')),
   );
   setTimeout(() => (email ? pwInput : emailInput).focus(), 50);
   return { el, name: 'login' };

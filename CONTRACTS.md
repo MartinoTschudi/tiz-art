@@ -224,6 +224,11 @@ an image named "TIZ") + name → home; nav Opere · Chi sono · Contatti with th
 three links show as a row.
 Footer: her signature and "© {year} Tiziana Tschudi Belloli"; the home page has a larger footer with the motto, the
 nav Opere · Chi sono · Scrivimi (= Contatti) and "© {year} Tiziana Tschudi Belloli · tiz-art.ch".
+Both © lines end with " · Accedi": Tiziana's way into the admin (`routes.admin` = `/admin/`, base path included,
+`rel="nofollow"`), small and quieter than the © text (terra-2 mixed 80 % with lino, ≥ 3:1), underlined only on
+hover / focus, with the visible focus ring and a 44 px high touch target that does not change the footer's layout
+and never covers the nav above it (on the wide home footer it grows only downward).
+It is a link, not a page: `/admin/` stays out of the sitemap and robots.txt disallows it.
 **No address, phone, e-mail or social links anywhere.**
 
 ### 5.2 Images
@@ -406,7 +411,8 @@ Saving twice must never do harm:
 - «Riprova» reuses the photo blobs already uploaded in this session.
 
 ### 7.5 Screens
-1. **Accedi** — e-mail, password (eye toggle), "Entra" (shows "Verifico…", PBKDF2 takes ~1 s).
+1. **Accedi** — e-mail, password (eye toggle), "Entra" (shows "Verifico…", PBKDF2 takes ~1 s); under it the
+   link «Come si usa l’admin?» → the Guida (screen 7), which works without a login.
 2. **Le mie opere** — publish status line from `GET /repos/{o}/{r}/actions/workflows/deploy.yml/runs?branch={branch}&per_page=1`
    ("Online ✓" / "Pubblicazione in corso… (1–3 minuti)" / "Problema nell'ultima pubblicazione" + link).
    List: thumbnail, title, year · size, badges "In evidenza" (one of the 3 works of the home composition:
@@ -415,8 +421,11 @@ Saving twice must never do harm:
    ↑/↓ buttons (★ beside the 3 works of the home composition — `heroSlots`' picked set, the fill
    included — and a crossed eye beside hidden ones) and one "Salva l’ordine"
    (renumbers `ordine` 10, 20, 30… for all works, one commit); its "Annulla" asks first when a work was
-   moved. Big "+ Nuova opera" button. Links "Profilo", "Collezioni" and "Esci", reload button (turns while
-   reading). The problems of `collezioni.json` (unreadable, invalid) are listed with the works' ones.
+   moved. Big "+ Nuova opera" button. Links "Profilo", "Collezioni", "Guida" and "Esci", reload button (turns
+   while reading). The problems of `collezioni.json` (unreadable, invalid) are listed with the works' ones.
+   Until she closes it on this device (`localStorage` `tiz-admin:guida-avviso-chiuso`; nothing leaves the
+   phone), a notice «Non ricordi come si fa? La Guida ti spiega tutto, passo per passo.» with «Apri la Guida» (also
+   closes it) and «×».
 3. **Nuova / Modifica opera** — Foto (1–8): "Scatta foto" (`capture="environment"`) and "Dalla galleria"
    (multiple); each photo is resized in the browser (≤ 2400 px, JPEG 0.88, orientation applied, EXIF/GPS
    dropped by re-encoding); "Fai copertina" button to make one the first (the first shows "★ Copertina");
@@ -440,7 +449,10 @@ Saving twice must never do harm:
    "Pubblico…") → "Fatto! «…» è salvata" + the publish status line (without status: "… sarà online tra
    circa 2 minuti"), with "Vedi sul sito" (while waiting drawn dashed, not faded), "Torna alle opere" (main
    button after an edit) and "Aggiungi un'altra opera" (main button after a new work). A long title in
-   the top bar goes on two lines. Existing work: "Elimina opera" at the bottom with confirmation dialog.
+   the top bar goes on two lines; a «?» beside it opens the Guida at «Aggiungere un quadro» (new work) or
+   «Modificare un quadro»: the screen itself stays in memory and comes back as it was (typed text, photos
+   still being prepared, scroll), without the toast of a back swipe.
+   Existing work: "Elimina opera" at the bottom with confirmation dialog.
    New works get `ordine = min(existing) - 10` (shown first). Unsaved new work is kept as a draft
    (IndexedDB, including photos) and offered again ("Stai continuando un'opera non salvata · Ricomincia").
    Unsaved changes to an existing work are kept the same way (also after a back swipe, a reload or an
@@ -448,7 +460,8 @@ Saving twice must never do harm:
    modifiche"); the in-app back arrow still asks "Uscire senza salvare?".
 4. **Profilo** — motto, bio (textarea that grows), portrait photo (add/replace/remove, removing after a
    confirmation sheet; the preview is cut 4:5 like the site). Save = one commit. Unsaved changes are
-   kept like those of a work.
+   kept like those of a work. «?» in the top bar → Guida «Il profilo (Chi sono)» (kept in memory like the
+   work form).
 5. **Collezioni** (`#/collezioni`, `public/admin/js/screens/collezioni.js`) — a hint (what a collection is;
    this order is the site's order), then one row per collection of `load().collezioni.list` (4.4: the
    file's entries, then the implicit ones): the cover of its first published work, the name, the period
@@ -456,7 +469,8 @@ Saving twice must never do harm:
    «In home» and «Non si vede sul sito» (no published work); an implicit one is drawn dashed with «Non
    ancora sistemata: toccala per darle un testo.». "Cambia l’ordine" mode as in screen 2 (↑/↓, one
    "Salva l’ordine" = one commit of `collezioni.json`, `reorderCollezioni`; implicit ones listed become
-   entries, collections matched by slug; "Annulla" and the back arrow ask when something moved). Big "+ Nuova collezione".
+   entries, collections matched by slug; "Annulla", the back arrow and «?» ask when something moved). Big "+ Nuova collezione".
+   «?» in the top bar → Guida «Le collezioni».
 6. **Nuova / Modifica collezione** (`#/collezione-nuova`, `#/collezione/<slug>` with `<slug>` =
    `slugify(nome)`, the same as the site's anchor `serie-<slug>`) — "Vedi sul sito" (→
    `<site base>/opere/#serie-<slug>`, only with a published work), Nome (required; a name whose slug
@@ -474,6 +488,24 @@ Saving twice must never do harm:
    to those works (screen 3) move to the new version instead of being dropped as out of date, and their
    «Collezione» follows the new name (`""` after a delete) unless they had chosen another collection;
    the unsaved new work follows the new name the same way.
+7. **Guida** (`#/guida`, `#/guida/<topic>`; `public/admin/js/screens/guida.js`, content in
+   `public/admin/js/guida-testi.js`) — a walkthrough in Italian of everything she can do, for a
+   non-technical reader. It needs no data, so it is routed before the login too (the only route there);
+   leaving it without a session shows the login again (with its message); a key that expires while she
+   reads it shows the login without the Guida's address, so «Come si usa l’admin?» still opens it. Menu
+   «Cosa vuoi fare?»: one big row per topic (icon, title, one line), in the order she needs them: Entrare
+   nell’admin (the site's «Accedi», §5.1, and the home-screen icon) · Aggiungere un quadro · Le foto · Un
+   quadro vecchio o senza titolo · Modificare un quadro · Le collezioni · In evidenza nella pagina
+   iniziale · Il colore della pennellata · Cambiare l’ordine dei quadri · Nascondere o eliminare un
+   quadro · Il profilo (Chi sono) · Quando si vede sul sito? · Se qualcosa non va. A topic shows one step
+   at a time: «Passo 2 di 5» (`aria-live` polite) with dots, a title (focused on every change), 1–3 short paragraphs and, when it helps, the button / label / status
+   line she will see, drawn with the admin's own classes (not tappable, never images); «Indietro» /
+   «Avanti» in the bottom bar, «Ho capito» on the last step; a horizontal swipe on the card does the same.
+   The back arrow, «Indietro» on step 1 and «Ho capito» return to where she came from (the menu, the
+   login, or the screen of the «?»; after a reload: the menu); a topic opened from a «?» also offers «Tutti
+   gli argomenti della Guida». Every label of the admin the Guida quotes must exist verbatim in
+   `public/admin/js` (`scripts/test/admin-guida.test.mjs`, with the typography and the words it bans);
+   topic ids are part of the address: do not rename one the «?» buttons use (`AIUTO`).
 
 #### 7.5a «Raddrizza» (perspective straightening of a new photo)
 For a canvas photographed a little from the side or with wall around it. Only her own pixels are moved

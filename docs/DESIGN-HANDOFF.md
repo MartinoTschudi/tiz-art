@@ -96,7 +96,13 @@ with the ocra marker on the current section: `aria-current="page"` on the item's
 JS: «Menu» opens the full-screen lino menu (1c-menu); without JS the three links form a row.
 **Footer**: dashed top border, her signature (40 px high), «© {year} Tiziana Tschudi Belloli»; on the home the
 large variant with the signature at 76 / 96 px, the motto, the nav Opere · Chi sono · Scrivimi and «© {year} Tiziana Tschudi Belloli ·
-tiz-art.ch». No contact details anywhere.
+tiz-art.ch». No contact details anywhere. Both © lines end with « · Accedi» (added after the handoff: no frame), the
+link to her admin (`routes.admin`, `rel="nofollow"`): the © line's size, a quieter colour
+(`color-mix(in srgb, var(--tiz-terra-2) 80%, var(--tiz-lino))`, ≈ 3.8:1 on lino), no underline until hover / focus
+(then rosso and underlined; the usual focus ring), a 44 px high touch target drawn by a `::after` around the word, so
+the © line and the footer keep their size (on the home footer from 640 px it grows only downward, so it never covers
+«Scrivimi» 7 px above); a no-break space before the «·» keeps the separator at the end of the
+line when the © line wraps on a phone.
 
 ### The exhibition block on Chi sono (added after the handoff: no Claude Design frame)
 
@@ -196,7 +202,7 @@ by `scripts/test/design-sync.test.mjs`.
 | `collezioni.ts` | The series (CONTRACTS §4.4): `groupBySerie` (published works → `serie` (defined in file order, then implicit; only with a published work; `anchor` unique on the page) + `altre`), `serieOf`, `serieAnchor`, `seriePeriodo` («2023» / «2022–2024»), `serieNote` (the home line), `NOTE_MAX` |
 | `slug.ts` | `slugify`: the admin's slug rule (accents stripped, ≤ 60 characters); the schema refuses two collections with the same slug, `scripts/test/content-check.test.mjs` compares it with the admin's and the check's |
 | `opere.ts` | Queries (`getPublishedOpere`, `getAllOpere`, `getProfilo`, `firstHeroWork` (the first hero work: the sharing image of pages without one, Chi sono without a portrait), `getCollezioni` (the entries of collezioni.json, [] without the file), `neighbours`), text helpers (`formatDimensions` → «100 × 140 cm» with no-break spaces, `altText`, `paragraphs`, `excerpt`, `operaDescription`), `operaPaint` / `operaPaintVar` (the work's paint) and `composable()` (works → the shapes the composition rules take) |
-| `site.ts` | `SITE`, `BASE`, `routes.*` (every internal URL with the base path, incl. `contattiOpera(slug)` and `contattiGrazie`), `routes.serie(anchor)` → `/opere/#serie-<slug>`, `withBase()`, `absoluteUrl()`, `IS_PREVIEW` |
+| `site.ts` | `SITE`, `BASE`, `routes.*` (every internal URL with the base path, incl. `contattiOpera(slug)`, `contattiGrazie` and `admin` (the footer’s «Accedi»)), `routes.serie(anchor)` → `/opere/#serie-<slug>`, `withBase()`, `absoluteUrl()`, `IS_PREVIEW` |
 | `images.ts` | Width presets and image helpers (§5) |
 | `structured-data.ts` | JSON-LD `Person`, `VisualArtwork` and the film's `VideoObject` |
 

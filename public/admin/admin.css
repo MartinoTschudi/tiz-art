@@ -2051,6 +2051,325 @@ html.is-straightening .toasts {
   margin-top: 0;
 }
 
+/* ---------- «Guida» (screens/guida.js) and the ways into it ---------- */
+
+/* «?» in a top bar */
+.help-btn {
+  color: var(--accent-dark);
+}
+
+.help-btn .icon {
+  width: 26px;
+  height: 26px;
+}
+
+/* «Come si usa l’admin?» under the login */
+.guida-login {
+  margin: 18px 0 0;
+  text-align: center;
+}
+
+.guida-login a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px 14px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* «Non ricordi come si fa?» on «Le mie opere» */
+.guida-avviso {
+  display: grid;
+  gap: 10px;
+}
+
+.guida-avviso p {
+  font-weight: 600;
+}
+
+.guida-avviso-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.guida-avviso-close {
+  margin: -4px -6px -4px 0;
+  color: var(--muted);
+}
+
+.guida {
+  font-size: 18px;
+}
+
+.guida-heading {
+  margin: 8px 0 4px;
+  font-family: var(--serif);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.guida-intro {
+  margin: 0 0 18px;
+  color: var(--muted);
+}
+
+.guida-rows {
+  display: grid;
+  gap: 12px;
+}
+
+.guida-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 84px;
+  padding: 14px 12px 14px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  color: inherit;
+  text-decoration: none;
+}
+
+.guida-row:active {
+  background: var(--paper-2);
+}
+
+.guida-row-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+}
+
+.guida-row-icon .icon {
+  width: 26px;
+  height: 26px;
+}
+
+.guida-row-body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.guida-row-title {
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.guida-row-desc {
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.guida-foot {
+  margin: 24px 0 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* one topic, step by step */
+.guida-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin: 6px 0 14px;
+}
+
+.guida-counter {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--accent-dark);
+}
+
+.guida-dots {
+  display: flex;
+  gap: 7px;
+}
+
+.guida-dots span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--filo);
+}
+
+.guida-dots span.is-done {
+  background: var(--accent-dark);
+  opacity: 0.45;
+}
+
+.guida-dots span.is-current {
+  width: 26px;
+  border-radius: 6px;
+  background: var(--accent);
+}
+
+.guida-step {
+  padding: 24px 20px 26px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.guida-step-title {
+  margin: 0 0 14px;
+  font-family: var(--serif);
+  font-size: 27px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.guida-step-title:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.guida-text {
+  margin: 0 0 14px;
+  font-size: 19px;
+  line-height: 1.55;
+}
+
+.guida-vedi {
+  margin-top: 22px;
+  padding: 16px 14px;
+  border: 1.5px dashed var(--filo);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.guida-vedi-label {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* drawn like the real buttons and labels, but only a picture of them */
+.guida-vedi-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.guida-vedi-items > .btn-primary,
+.guida-vedi-items > .btn-secondary:not(.btn-small),
+.guida-vedi-items > .btn-danger-outline,
+.guida-vedi-items > .btn-danger,
+.guida-vedi-items > .switch-row {
+  flex: 1 1 100%;
+}
+
+.guida-vedi-items > .btn-photo {
+  flex: 1 1 40%;
+}
+
+.guida-vedi-items > .tile-straighten {
+  width: auto;
+  padding: 8px 16px;
+}
+
+.guida-vedi-items > .tile-badge,
+.guida-vedi-items > .tile-cover {
+  position: static;
+}
+
+.guida-vedi-items > .badge,
+.guida-vedi-items > .deploy {
+  margin: 0;
+}
+
+.guida-vedi-items .switch {
+  display: inline-block;
+}
+
+.switch.is-on {
+  background: var(--ok);
+}
+
+.switch.is-on::after {
+  transform: translateX(22px);
+}
+
+/* the end of the © line of the site, with «Accedi» */
+.guida-sito {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--paper-2);
+  font-family: var(--serif);
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.guida-sito-link {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px var(--accent); /* «here it is» */
+  color: var(--ink);
+}
+
+.guida-chiudi {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(42, 28, 21, 0.72);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85);
+  color: #fff;
+}
+
+.guida-chiudi .icon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.6;
+}
+
+.guida-frecce {
+  display: flex;
+  gap: 8px;
+}
+
+.guida-icona {
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+}
+
+.guida-all {
+  margin: 16px 0 0;
+  text-align: center;
+}
+
+.guida-bar .btn {
+  min-height: 58px;
+  font-size: 18px;
+}
+
 /* ---------- bigger screens ---------- */
 
 @media (min-width: 560px) {

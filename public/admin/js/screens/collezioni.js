@@ -17,6 +17,7 @@ import { h, icon, picture, topbar, stickyBar, confirmSheet, toast, progress, sit
 import { LIMITS, cleanLine, cleanText, parseCollezioneForm, collezioneSlug, inCollezione, sameCollezione, sameCollezioneName } from '../model.js';
 import { countLine } from './list.js';
 import { saveProgress } from './form.js';
+import { helpButton } from './guida.js';
 
 /* ---------- helpers without DOM (tested in scripts/test/admin-collezioni.test.mjs) ---------- */
 
@@ -249,8 +250,8 @@ export function renderCollezioni(app) {
     if (await app.saveCollezioniOrder(ordering)) stopOrdering();
   }
 
-  /** The back arrow: «Le mie opere» (a moved order asks first, like «Annulla»). */
-  async function goBack() {
+  /** Leaving the screen with a moved order asks first, like «Annulla». Resolves true = leave. */
+  async function mayLeave() {
     if (orderChanged()) {
       const ok = await confirmSheet({
         title: 'Uscire senza salvare l’ordine?',
@@ -258,17 +259,25 @@ export function renderCollezioni(app) {
         confirmLabel: 'Esci senza salvare',
         cancelLabel: 'Continua',
       });
-      if (!ok) return;
+      if (!ok) return false;
       ordering = null;
     }
-    app.home();
+    return true;
+  }
+
+  /** The back arrow: «Le mie opere». */
+  async function goBack() {
+    if (await mayLeave()) app.home();
   }
 
   const refreshBtn = h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Ricarica le collezioni', onClick: () => app.reload({ manual: true }) }, icon('refresh'));
   const el = h(
     'div',
     { class: 'screen' },
-    topbar({ title: 'Collezioni', subtitle: 'Le mie opere', onBack: goBack, backLabel: 'Torna alle opere', actions: [refreshBtn] }),
+    topbar({
+      title: 'Collezioni', subtitle: 'Le mie opere', onBack: goBack, backLabel: 'Torna alle opere',
+      actions: [helpButton('collezioni', { beforeLeave: mayLeave }), refreshBtn],
+    }),
     main,
     bar,
     live,

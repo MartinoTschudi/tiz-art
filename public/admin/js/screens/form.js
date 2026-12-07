@@ -18,6 +18,7 @@ import { workKey } from '../drafts.js';
 import { existingPhoto, readyPhoto, newPhoto, releasePhoto, toSavePhoto, photosReady, canStraighten, isStraightened, restoreWhole, hasColours, canSwitchColours, setColours } from '../photos.js';
 import { pickerButtons, photoMedia } from './photo-ui.js';
 import { straightenScreen } from './straighten-ui.js';
+import { helpButton } from './guida.js';
 
 const FIELD_ORDER = ['foto', 'titolo', 'anno', 'larghezza', 'altezza', 'tecnica', 'collezione', 'testo', 'colore'];
 
@@ -667,6 +668,8 @@ export function renderForm(app, { opera, draft, restored = false }) {
       subtitle: isNew ? 'Le mie opere' : 'Modifica opera',
       onBack: goBack,
       backLabel: 'Torna alle opere',
+      // The Guida: app.js keeps this very screen in memory and shows it again on the way back.
+      actions: [helpButton(isNew ? 'nuova' : 'modifica')],
     }),
     h(
       'main',

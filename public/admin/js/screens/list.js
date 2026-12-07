@@ -1,8 +1,8 @@
 /**
  * "Le mie opere": publish status, the list of works (tap = edit; a hidden work greyed out; which
  * works are really in the home composition), "Cambia l’ordine" mode with up/down buttons (saved as
- * one commit; «Annulla» asks when something moved), links to the profile and the collections, reload
- * and "Esci".
+ * one commit; «Annulla» asks when something moved), links to the profile, the collections and the
+ * Guida, reload and "Esci". Until she closes it on this device, a notice points to the Guida.
  */
 import { h, icon, picture, topbar, stickyBar, confirmSheet } from '../ui.js';
 import { formatMisure } from '../model.js';
@@ -143,6 +143,23 @@ export function renderList(app) {
     );
   }
 
+  /** «Non ricordi come si fa?»: until she closes it, or opens the Guida from it (app.guideNotice). */
+  function guideNotice() {
+    if (!app.guideNotice()) return null;
+    const close = () => {
+      app.closeGuideNotice();
+      renderMain();
+    };
+    return h(
+      'div',
+      { class: 'notice guida-avviso' },
+      h('p', {}, 'Non ricordi come si fa? La Guida ti spiega tutto, passo per passo.'),
+      h('div', { class: 'guida-avviso-tools' },
+        h('a', { class: 'btn btn-primary btn-small', href: '#/guida', onClick: () => app.closeGuideNotice() }, icon('help'), 'Apri la Guida'),
+        h('button', { type: 'button', class: 'icon-btn guida-avviso-close', 'aria-label': 'Chiudi l’avviso della Guida', onClick: close }, icon('close'))),
+    );
+  }
+
   function renderStatus() {
     statusBox.replaceChildren(...[deployLine(state.deploy)].filter(Boolean));
   }
@@ -195,12 +212,14 @@ export function renderList(app) {
       );
     } else {
       children.push(
+        guideNotice(),
         h(
           'div',
           { class: 'list-tools' },
           h('p', { class: 'list-count' }, countLine(opere)),
           h('a', { class: 'btn btn-secondary btn-small', href: '#/profilo' }, icon('user'), 'Profilo'),
           h('a', { class: 'btn btn-secondary btn-small', href: '#/collezioni' }, icon('collezioni'), 'Collezioni'),
+          h('a', { class: 'btn btn-secondary btn-small', href: '#/guida' }, icon('help'), 'Guida'),
           opere.length > 1
             ? h('button', { type: 'button', class: 'btn btn-secondary btn-small', onClick: startOrdering }, icon('reorder'), 'Cambia l’ordine')
             : null,
@@ -210,7 +229,7 @@ export function renderList(app) {
           : h('p', { class: 'empty' }, 'Ancora nessuna opera. Tocca «Nuova opera» per aggiungere la prima.'),
       );
     }
-    main.replaceChildren(...children);
+    main.replaceChildren(...children.filter(Boolean));
     renderStatus();
     renderBar();
   }

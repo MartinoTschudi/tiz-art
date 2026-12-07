@@ -15,12 +15,20 @@ Non devi installare niente e non devi sapere niente di tecnico.
 
 Ogni volta che salvi, il sito si aggiorna da solo **in circa 2 minuti**.
 
+> **Non ricordi come si fa?** Dentro l’admin c’è la **Guida**: in «Le mie opere» tocca **Guida**, poi
+> l’argomento che ti serve. Te lo spiega un passo alla volta, con **Avanti** e **Indietro**. La trovi anche
+> prima di entrare (sotto «Entra»: **Come si usa l’admin?**) e, nella pagina di un quadro, in
+> «Collezioni» e nel «Profilo», con il **?** in alto a destra.
+
 ---
 
 ## 1. Mettere l’admin sulla schermata Home (una volta sola)
 
+L’admin lo trovi sempre anche **dal sito**: in fondo a ogni pagina, dopo «© … Tiziana Tschudi Belloli»,
+c’è una piccola scritta **Accedi**. Toccala e si apre l’admin. Così non devi ricordare l’indirizzo.
+
 **iPhone (Safari)**
-1. Apri l’indirizzo dell’admin in **Safari**.
+1. Apri l’admin in **Safari** (con **Accedi** in fondo al sito, oppure scrivendo l’indirizzo).
 2. Tocca **Condividi** (il quadrato con la freccia verso l’alto). Se non lo vedi, tocca prima **···** in basso.
 3. Scorri e tocca **Aggiungi alla schermata Home**. Se vedi l’interruttore **Apri come app web**, lascialo
    acceso. Poi tocca **Aggiungi**.
@@ -33,7 +41,7 @@ Ogni volta che salvi, il sito si aggiorna da solo **in circa 2 minuti**.
 
 ## 2. Entrare
 
-1. Apri **TIZ Admin**. Vedi «Ciao Tiziana!».
+1. Apri **TIZ Admin** (oppure, dal sito, tocca **Accedi** in fondo alla pagina). Vedi «Ciao Tiziana!».
 2. Scrivi la tua **e-mail** e la **password**. Con l’occhio vedi cosa stai scrivendo.
 3. Tocca **Entra**. Per un secondo leggi «Verifico…».
 4. Il telefono ti chiede se vuoi **salvare la password**: sì, va bene.
@@ -41,6 +49,11 @@ Ogni volta che salvi, il sito si aggiorna da solo **in circa 2 minuti**.
 Resti dentro finché non tocchi **Esci**. La volta dopo l’admin si apre subito.
 
 Se leggi **«E-mail o password non corretti»**: controlla le maiuscole e gli spazi con l’occhio, poi riprova.
+
+Sotto il pulsante **Entra** c’è **Come si usa l’admin?**: apre la Guida anche senza entrare.
+In «Le mie opere» leggi «Non ricordi come si fa? La Guida ti spiega tutto, passo per passo.»: tocca
+**Apri la Guida**, oppure **×** per chiudere l’avviso (non torna più su questo telefono). Il pulsante
+**Guida** resta sempre lì.
 
 ## 3. «Le mie opere»
 
@@ -51,7 +64,7 @@ Se leggi **«E-mail o password non corretti»**: controlla le maiuscole e gli sp
   - **Pubblicazione in corso… (1–3 minuti)**: il sito si sta aggiornando (vedi § 13).
   - **Problema nell’ultima pubblicazione**: vedi § 14.
 - quante opere hai (e quante sono nascoste);
-- i pulsanti **Profilo**, **Collezioni** (vedi § 10a) e **Cambia l’ordine**;
+- i pulsanti **Profilo**, **Collezioni** (vedi § 10a), **Guida** e **Cambia l’ordine**;
 - le tue opere, nell’ordine del sito. Ogni opera mostra la foto, il titolo, l’anno e le misure.
   - **★ In evidenza**: è tra i 3 quadri grandi in cima alla pagina iniziale (vedi § 9).
   - **In evidenza, non in home**: è in evidenza, ma più in alto nella lista ci sono già 3 opere in evidenza

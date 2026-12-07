@@ -5,6 +5,8 @@
  *   "© {year} Tiziana Tschudi Belloli".
  * - variant="home": the signature 96px high with the motto, and the nav on the right ("Scrivimi" in
  *   place of Contatti) above the © line. On phones (frame 1c) only the signature (76px) and the © line.
+ * Both end the © line with a quiet «Accedi» → Tiziana's admin (routes.admin): small, muted, no
+ * underline until hover / focus, so visitors pass over it and she always finds it in the same place.
  * By design there is no address, phone, e-mail or social link anywhere on the site (CONTRACTS 5.1).
  */
 import sito from '../data/sito.json';
@@ -46,7 +48,7 @@ const domain = new URL(sito.dominio).host;
             </ul>
           </nav>
           <p class="tiz-footer__copy">
-            © {year} {SITE.nome} · {domain}
+            © {year} {SITE.nome} · {domain}&nbsp;· <a class="tiz-footer__admin" href={routes.admin} rel="nofollow">Accedi</a>
           </p>
         </div>
       </div>
@@ -56,7 +58,7 @@ const domain = new URL(sito.dominio).host;
       <div class="tiz-footer__inner container">
         <Firma class="tiz-footer__tiz" />
         <p class="tiz-footer__copy">
-          © {year} {SITE.nome}
+          © {year} {SITE.nome}&nbsp;· <a class="tiz-footer__admin" href={routes.admin} rel="nofollow">Accedi</a>
         </p>
       </div>
     </footer>
@@ -86,6 +88,35 @@ const domain = new URL(sito.dominio).host;
     color: var(--tiz-terra-2);
     font-size: var(--tiz-small);
     line-height: var(--tiz-line-small);
+  }
+
+  /* «Accedi» (the admin): quieter than the © text it ends (terra-2 at 80 % on lino ≈ 3.8:1, the © line
+     ≈ 5.9:1), underlined on hover / focus; the global rosso ring marks keyboard focus. The ::after
+     stretches the touch target to 44 px high (and 8 px wider each side) around the text without moving
+     anything: the © line keeps its height and the footer its layout (on the wide home footer it grows only
+     downward, below the nav: see there). The &nbsp; before the · keeps the
+     separator at the end of the line when the © line wraps on a phone. */
+  .tiz-footer__admin {
+    position: relative;
+    color: color-mix(in srgb, var(--tiz-terra-2) 80%, var(--tiz-lino));
+    text-decoration: none;
+    text-underline-offset: 3px;
+  }
+
+  .tiz-footer__admin::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: calc(-1 * var(--tiz-s2));
+    left: calc(-1 * var(--tiz-s2));
+    height: var(--tiz-hit);
+    transform: translateY(-50%);
+  }
+
+  .tiz-footer__admin:hover,
+  .tiz-footer__admin:focus-visible {
+    color: var(--tiz-rosso);
+    text-decoration: underline;
   }
 
   @media (min-width: 640px) {
@@ -175,6 +206,13 @@ const domain = new URL(sito.dominio).host;
     .tiz-footer--home .tiz-footer__copy {
       margin-top: 0;
       line-height: 1;
+    }
+
+    /* Here «Scrivimi» sits 7 px above the © line: the touch target of «Accedi» only grows downward
+       (into the footer's bottom padding), so it never covers the lower part of «Scrivimi». */
+    .tiz-footer--home .tiz-footer__admin::after {
+      top: 0;
+      transform: none;
     }
   }
 

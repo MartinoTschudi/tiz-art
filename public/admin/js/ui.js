@@ -62,6 +62,12 @@ const ICONS = {
   frame: '<rect x="4" y="3.5" width="16" height="17" rx="1"/><rect x="7.5" y="7" width="9" height="10"/>',
   alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.2v.3"/>',
   straighten: '<path d="M7.5 5.5l10.5-1.5 1.5 16-13-1z"/><path d="M3.5 3.5v3M2 5h3M20.5 17.5v3M19 19h3"/>',
+  // «Guida»
+  help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.7a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.9-1.1 1.6v.4M12 16.9v.2"/>',
+  key: '<circle cx="8" cy="12" r="3.5"/><path d="M11.5 12h9M17.5 12v3M20.5 12v2.5"/>',
+  pencil: '<path d="M15.5 4.8l3.7 3.7L9 18.7l-4.6 1 .9-4.7z"/><path d="M13.4 6.9l3.7 3.7"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  brush: '<path d="M19.5 4.5l-7.6 8.3"/><path d="M11.9 12.8c-1.9-.9-4.2.2-4.6 2.4-.3 1.6-1 2.5-2.3 3 3.4 1.3 7.3.3 8.1-2.7.3-1.1 0-2.1-1.2-2.7z"/>', // the paint stroke
 };
 
 export function icon(name, className = 'icon') {
