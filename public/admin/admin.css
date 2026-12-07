@@ -473,10 +473,6 @@ code {
   color: var(--muted);
 }
 
-.required {
-  color: var(--accent);
-}
-
 .input {
   display: block;
   width: 100%;

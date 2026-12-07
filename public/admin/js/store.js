@@ -21,7 +21,7 @@ import { GitHubClient, GitHubError, KEY_INVALID_MESSAGE } from './github.js';
 import {
   OPERE_DIR, PROFILO_DIR, OPERA_FILE, PROFILO_FILE,
   slugify, uniqueSlug, validateOpera, validateProfilo, serializeOpera, serializeProfilo, normalizeOpera,
-  compareOpere, nextOrdine, imageFileName, portraitFileName, commitMessage, imageRefName,
+  compareOpere, nextOrdine, imageFileName, portraitFileName, commitMessage, imageRefName, untitledName, isUntitledName,
 } from './model.js';
 import { mapLimit, randomId } from './util.js';
 
@@ -312,7 +312,8 @@ export class Store {
    * Creates (slug = null) or updates an artwork. One commit.
    * @param {{slug: string|null, fields: object, photos: Array<{file: string} | {upload: {blob: Blob, preview?: Blob, id?: string}}>,
    *          base?: string|null}} change
-   *   fields = parseOperaForm(...).fields; photos in display order (the first is the cover);
+   *   fields = parseOperaForm(...).fields, with titolo '' when she left it empty («Senza titolo n. N»,
+   *   chosen here from the works at the commit); photos in display order (the first is the cover);
    *   base = `aggiornataIl` of the version the form was opened with (edits only)
    * @param {(p: {phase: 'upload'|'commit', done?: number, total?: number}) => void} [onProgress]
    * @returns {Promise<{action: 'create'|'update', slug: string, opera: object, commitSha: string}>}
@@ -340,11 +341,17 @@ export class Store {
           // A folder that already holds one of these new photos was created by an earlier attempt of
           // this same save (the phone never got the answer): save into it, never a second copy.
           previous = opere.find((o) => uploadIdx.some((i) => fileWithId(o.files, photos[i].upload.id))) || null;
-          target = previous ? previous.slug : uniqueSlug(slugify(fields.titolo), new Set(folders.keys()));
         } else {
           previous = opere.find((o) => o.slug === slug);
           if (!previous) throw new StoreError('Quest’opera non esiste più: forse è stata eliminata da un altro dispositivo.');
         }
+        // Title left empty: a work already called «Senza titolo n. N» keeps its name, any other gets
+        // the next number among the works as they are now (not as the phone loaded them).
+        const titolo = fields.titolo || (previous && isUntitledName(previous.data.titolo)
+          ? previous.data.titolo
+          : untitledName(opere.filter((o) => o !== previous).map((o) => o.data?.titolo)));
+        if (isNew && !previous) target = uniqueSlug(slugify(titolo), new Set(folders.keys()));
+        else if (isNew) target = previous.slug;
         const dir = `${OPERE_DIR}/${target}/`;
         for (const [i, p] of photos.entries()) {
           if (!p.upload && !files.has(dir + p.file)) {
@@ -356,6 +363,7 @@ export class Store {
         const now = this.now().toISOString();
         const opera = {
           ...fields,
+          titolo,
           immagini: fileNames.map((n) => `./${n}`),
           ordine: previous ? previous.data.ordine : nextOrdine(opere.map((o) => o.data.ordine)),
           creataIl: previous ? previous.data.creataIl : now,

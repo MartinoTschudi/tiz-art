@@ -76,12 +76,17 @@ Tocca un’opera per aprirla e modificarla.
    - Per togliere una foto tocca **×** e poi **Togli la foto**.
    - Se nella foto si vede il muro, o il quadro è un po’ storto, tocca **Raddrizza** sotto la foto (vedi § 5a).
    - Sotto ogni foto nuova c’è **Colori più vivi**, già acceso: l’admin ravviva un po’ i colori (vedi § 5b).
-3. **Titolo** e **almeno una foto** sono obbligatori. Tutto il resto puoi lasciarlo vuoto.
-4. **Anno**: c’è già l’anno di oggi. Cambialo se serve.
+3. Serve **almeno una foto**. Tutto il resto puoi lasciarlo vuoto.
+   **Titolo**: se il quadro non ha un titolo, lascia vuoto. Quando salvi l’admin lo chiama
+   «Senza titolo n. 1», «Senza titolo n. 2» e così via (il numero dopo il più alto che c’è già). Puoi
+   sempre dargli un titolo più tardi; l’indirizzo della pagina però resta quello di prima (§ 6).
+4. **Anno**: c’è già l’anno di oggi. Per un quadro di qualche anno fa scrivi **l’anno in cui l’hai
+   dipinto**, non quello in cui lo carichi.
 5. **Misure in cm**: **Larghezza** e **Altezza**, per esempio `100` e `140` (anche `100,5`).
    Sul sito appaiono come «100 × 140 cm», solo se ci sono tutte e due.
 6. **Tecnica**, per esempio «Acrilico su tela». Mentre scrivi l’admin ti propone quelle che hai già usato.
-7. **Collezione**: il nome della serie, per esempio «noi, DONNA.». Puoi lasciarlo vuoto.
+7. **Collezione**: il nome della serie, per esempio «noi, DONNA.». Scegli quella già usata dalla
+   lista, così il nome è scritto sempre uguale. Se il quadro non fa parte di una serie, lascialo vuoto.
    La serie del primo quadro in evidenza ha una sezione tutta sua nella pagina iniziale, con il nome
    in grande e alcune opere della serie.
 8. **Testo**: il racconto dell’opera. Per un **nuovo paragrafo lascia una riga vuota**.
