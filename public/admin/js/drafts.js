@@ -15,6 +15,8 @@
  * is full, nothing is kept and the admin works as before.
  */
 
+import { sameCollezioneName } from './model.js';
+
 const DB_NAME = 'tiz-admin';
 const DB_VERSION = 1;
 const STORE = 'bozze';
@@ -22,6 +24,32 @@ const STORE = 'bozze';
 export const NEW_WORK = 'nuova-opera';
 export const PROFILE = 'profilo';
 export const workKey = (slug) => `opera:${slug}`;
+
+/**
+ * A kept draft's «Collezione» after this phone renamed the collection `from` to `to` (or deleted it:
+ * `to` = ''): the new name when the draft names `from` in any spelling (same slug), otherwise
+ * unchanged (no collection, or another one she chose on purpose).
+ */
+export function followCollezione(value, from, to) {
+  return sameCollezioneName(value, from) ? to : value;
+}
+
+/**
+ * A kept edit of an existing work (see the header) after a collection action of this phone rewrote
+ * that work in the same commit (store.js saveCollezione / deleteCollezione `rewritten`: { from, to }
+ * = its `aggiornataIl` before and after). Without this the edit would start from an older version and
+ * be thrown away when the work is opened again. Its `base` moves to the new version and its
+ * «Collezione» follows the rename (followCollezione). An edit that started from another version (already
+ * out of date before this save) is returned unchanged: it stays out of date.
+ * @param {{base: string, fields: object}} stored
+ * @param {{from: string, to: string}} change
+ * @param {string} previousNome  the collection's name before
+ * @param {string} nome          its new name ('' after a delete)
+ */
+export function rebaseEdit(stored, change, previousNome, nome) {
+  if (!stored || !stored.fields || stored.base !== change.from) return stored;
+  return { ...stored, base: change.to, fields: { ...stored.fields, collezione: followCollezione(stored.fields.collezione, previousNome, nome) } };
+}
 
 let dbPromise = null;
 

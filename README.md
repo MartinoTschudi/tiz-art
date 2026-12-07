@@ -77,6 +77,7 @@ astro.config.mjs               site/base from SITE_URL/BASE_PATH, redirects from
 src/content.config.ts          content schema (= CONTRACTS.md §4)
 src/content/opere/<slug>/      opera.json + photos, one folder per artwork (written by the admin)
 src/content/profilo/           profilo.json + optional portrait (written by the admin)
+src/content/collezioni/        collezioni.json: the collections (series) and their order (written by the admin)
 src/data/sito.json             fixed settings: name, repository, Web3Forms key, old WordPress redirects
 src/pages/ layouts/ components/ styles/   the public site (design values in src/styles/tokens.css)
 public/admin/                  the admin (index.html, admin.css, js/, setup/, manifest, icons, auth.json)

@@ -1,25 +1,49 @@
 ---
 /**
- * Opere (frames 1d / 1e / 1l, CONTRACTS §5.1): ONE list of all published works in display order,
- * hung by eye at real relative scale (HungWorks), under the title and the handwritten note
- * "{n} tele, appese come nello studio" ("{n} tele" on phones; "1 tela"). No grouping by series.
+ * Opere (frames 1d / 1e / 1l, CONTRACTS §5.1): all published works hung by eye at real relative scale
+ * (HungWorks), under the title and the handwritten note "{n} tele, appese come nello studio" ("{n}
+ * tele" on phones; "1 tela"; always every work).
+ *
+ * - With at least one series (lib/collezioni.ts → groupBySerie): one group per series in the
+ *   collections' order (defined ones, then the implicit ones), `<section id="serie-<slug>">`, the
+ *   target of «Tutta la serie →» on the home page and of the series link on an artwork page. A small,
+ *   quiet heading (name · period, a label, not a display title; id `titolo-<section id>`, which never
+ *   equals a section's id) and its text, then its works; last
+ *   «Altre opere» (`#altre-opere`) with every work without a series, when there is one.
+ * - The groups continue the hanging cycles (`offset`), so strokes keep alternating from one group to
+ *   the next, and only the first 3 works of the page load eagerly.
+ * - Without any series: ONE list, no headings (as before collections existed).
  */
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import HungWorks from '../../components/HungWorks.astro';
+import PlainText from '../../components/PlainText.astro';
 import { SITE } from '../../components/lib/site';
-import { getPublishedOpere, groupByCollezione } from '../../components/lib/opere';
+import { getCollezioni, getPublishedOpere } from '../../components/lib/opere';
+import { groupBySerie, groupHeadingId } from '../../components/lib/collezioni';
 import { opereCountNote } from '../../components/lib/home';
 
+/** Works above the fold, loaded eagerly. */
+const PRIORITY = 3;
+
 const opere = await getPublishedOpere();
-const series = groupByCollezione(opere)
-  .map((group) => group.collezione)
-  .filter(Boolean);
-const quoted = series.map((name) => `«${name}»`).join(', ');
+const { serie, altre } = groupBySerie(opere, await getCollezioni());
+const quoted = serie.map(({ nome }) => `«${nome}»`).join(', ');
 const note = opereCountNote(opere.length);
+
+// The groups in page order, each with the index of its first work in the whole page.
+let start = 0;
+const groups = [
+  ...serie.map(({ anchor, nome, periodo, testo, opere: works }) => ({ id: anchor, nome, periodo, testo, works })),
+  ...(serie.length > 0 && altre.length > 0 ? [{ id: 'altre-opere', nome: 'Altre opere', periodo: '', testo: '', works: altre }] : []),
+].map((group) => {
+  const offset = start;
+  start += group.works.length;
+  return { ...group, offset };
+});
 
 const description =
   `Tutte le opere di ${SITE.nome} (${SITE.firma})` +
-  (series.length > 0 ? `, tra cui ${series.length > 1 ? 'le serie' : 'la serie'} ${quoted}.` : '.');
+  (serie.length > 0 ? `, tra cui ${serie.length > 1 ? 'le serie' : 'la serie'} ${quoted}.` : '.');
 ---
 
 <BaseLayout title="Opere" description={description} path="opere/">
@@ -38,9 +62,34 @@ const description =
     {
       opere.length === 0 ? (
         <p class="opere__empty">Le opere saranno pubblicate presto.</p>
+      ) : groups.length === 0 ? (
+        <div class="opere__list">
+          <HungWorks opere={opere} headingLevel={2} priorityCount={PRIORITY} label="Tutte le opere" />
+        </div>
       ) : (
         <div class="opere__list">
-          <HungWorks opere={opere} headingLevel={2} priorityCount={3} label="Tutte le opere" />
+          {groups.map(({ id, nome, periodo, testo, works, offset }) => (
+            <section class="opere__group" id={id} aria-labelledby={groupHeadingId(id)}>
+              <header class="opere__group-head">
+                <h2 class="opere__group-title" id={groupHeadingId(id)}>
+                  {nome}
+                  {periodo && (
+                    <>
+                      <span aria-hidden="true"> · </span>
+                      <span class="visually-hidden">, </span>
+                      <span class="opere__group-period">{periodo}</span>
+                    </>
+                  )}
+                </h2>
+                {testo.trim() && (
+                  <div class="opere__group-text">
+                    <PlainText text={testo} />
+                  </div>
+                )}
+              </header>
+              <HungWorks opere={works} offset={offset} headingLevel={3} priorityCount={Math.max(0, PRIORITY - offset)} label={nome} />
+            </section>
+          ))}
         </div>
       )
     }
@@ -73,6 +122,42 @@ const description =
     padding-block: 36px 72px;
   }
 
+  /* Groups: a quiet label over each one (a dashed line, the name in body type, the period lighter,
+     its text small), never a second display title; the paintings stay what is seen. */
+  .opere__group + .opere__group {
+    margin-top: 72px;
+  }
+
+  .opere__group-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tiz-s2);
+    margin-bottom: 36px;
+    padding-top: var(--tiz-s3);
+    border-top: var(--tiz-divider);
+  }
+
+  .opere__group-title {
+    color: var(--tiz-terra);
+    font: 700 var(--tiz-body) / 1.3 var(--tiz-font-voce);
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+  }
+
+  .opere__group-period {
+    color: var(--tiz-terra-2);
+    font-weight: 500;
+  }
+
+  .opere__group-text {
+    --plain-text-gap: 0.6em;
+    max-width: 60ch;
+    color: var(--tiz-terra-3);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
   .opere__empty {
     padding-block: 36px 72px;
     font-size: var(--tiz-lead);
@@ -103,6 +188,18 @@ const description =
 
     .opere__list {
       padding-block: 40px var(--tiz-s8);
+    }
+
+    .opere__group + .opere__group {
+      margin-top: var(--tiz-s8);
+    }
+
+    .opere__group-head {
+      margin-bottom: 40px;
+    }
+
+    .opere__group-title {
+      font-size: var(--tiz-lead);
     }
   }
 

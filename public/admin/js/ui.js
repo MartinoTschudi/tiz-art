@@ -57,6 +57,8 @@ const ICONS = {
   eyeOff: '<path d="M4 4l16 16M10 6a9.6 9.6 0 0 1 2-.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.6 3.3M6.6 7.6A15.6 15.6 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4.2-1"/>',
   trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 10.5v6M14 10.5v6"/>',
   user: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c.8-4 3.8-6.2 7.5-6.2s6.7 2.2 7.5 6.2"/>',
+  collezioni: '<rect x="8" y="3.5" width="12" height="14" rx="1"/><path d="M5 7v13.5h11.5"/>', // canvases leaning on each other
+  home: '<path d="M3.5 11.5L12 4.5l8.5 7"/><path d="M6 9.5v10h12v-10M10 19.5v-5h4v5"/>',
   frame: '<rect x="4" y="3.5" width="16" height="17" rx="1"/><rect x="7.5" y="7" width="9" height="10"/>',
   alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.2v.3"/>',
   straighten: '<path d="M7.5 5.5l10.5-1.5 1.5 16-13-1z"/><path d="M3.5 3.5v3M2 5h3M20.5 17.5v3M19 19h3"/>',

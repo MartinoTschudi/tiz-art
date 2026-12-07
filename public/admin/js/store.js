@@ -3,6 +3,7 @@
  *
  *   src/content/opere/<slug>/opera.json + its photos   one folder per artwork
  *   src/content/profilo/profilo.json (+ portrait)       the "Chi sono" page
+ *   src/content/collezioni/collezioni.json              the collections (series), in their order
  *
  * Reading always goes to the GitHub API (the deployed site can be minutes behind).
  * Every save is ONE commit; the push starts .github/workflows/deploy.yml, which rebuilds and
@@ -19,9 +20,11 @@
  */
 import { GitHubClient, GitHubError, KEY_INVALID_MESSAGE } from './github.js';
 import {
-  OPERE_DIR, PROFILO_DIR, OPERA_FILE, PROFILO_FILE,
+  OPERE_DIR, PROFILO_DIR, COLLEZIONI_DIR, OPERA_FILE, PROFILO_FILE, COLLEZIONI_FILE,
   slugify, uniqueSlug, validateOpera, validateProfilo, serializeOpera, serializeProfilo, normalizeOpera,
   compareOpere, nextOrdine, imageFileName, portraitFileName, commitMessage, imageRefName, untitledName, isUntitledName,
+  validateCollezioni, serializeCollezioni, collezioneSlug, collezioniWithImplicit, inCollezione, sameCollezione,
+  sameCollezioneName, usableCollezioni,
 } from './model.js';
 import { mapLimit, randomId } from './util.js';
 
@@ -78,14 +81,30 @@ export function runState(run) {
   return null;
 }
 
+/** Collection actions of the Store (their results go through withCollezioni). */
+const COLLEZIONI_ACTIONS = new Set(['collezione', 'delete-collezione', 'reorder-collezioni']);
+
+/**
+ * `data.collezioni` with its implicit part (names found only in the works) worked out again from
+ * `data.opere`, e.g. after a work got a new `collezione`. Data without collezioni is returned as it is.
+ */
+function withImplicit(data, defined = null) {
+  if (!data.collezioni) return data;
+  const own = defined || data.collezioni.list.filter((c) => !c.implicit);
+  return { ...data, collezioni: { ...data.collezioni, list: collezioniWithImplicit(own, data.opere) } };
+}
+
 /**
  * The loaded data (Store.load) with a save of this phone already in it: the reload that follows
  * takes a moment (longer on a slow connection, and it can fail), and a screen opened meanwhile must
  * show what was saved, or saving it again would silently undo the first save.
- * @param {{opere: Array<{slug: string, data: object, outdated?: boolean}>, profilo: object|null}} data
+ * Collection saves are handed on to withCollezioni.
+ * @param {{opere: Array<{slug: string, data: object, outdated?: boolean}>, profilo: object|null, collezioni?: object}} data
  * @param {{action: string, slug?: string, opera?: object, profilo?: object}} result  of saveOpera / deleteOpera / saveProfilo
+ *   (or of a collection action)
  */
 export function withSaved(data, result) {
+  if (COLLEZIONI_ACTIONS.has(result.action)) return withCollezioni(data, result);
   if (result.action === 'profilo') return { ...data, profilo: result.profilo };
   const opere = data.opere.filter((o) => o.slug !== result.slug);
   if (result.action === 'create' || result.action === 'update') {
@@ -93,7 +112,7 @@ export function withSaved(data, result) {
     opere.push({ slug: result.slug, sha: null, files, data: result.opera, outdated: false });
     opere.sort(compareOpere);
   }
-  return { ...data, opere };
+  return withImplicit({ ...data, opere });
 }
 
 /**
@@ -108,7 +127,21 @@ export function withOrder(data, ordini) {
       return { ...o, data: { ...o.data, ordine }, outdated: Boolean(o.outdated) && o.data.ordine === ordine };
     })
     .sort(compareOpere);
-  return { ...data, opere };
+  return withImplicit({ ...data, opere }); // implicit collections follow the works' order
+}
+
+/**
+ * The loaded data with a collection action of this phone in it (saveCollezione, deleteCollezione,
+ * reorderCollezioni): the collections as written, and the works the same commit rewrote (a renamed
+ * collection's new name, or `collezione: ""` after a delete), so the next screen shows them at once.
+ * @param {{opere: Array<object>, collezioni: {list: Array<object>, aggiornatoIl: string|null, problems: string[]}}} data
+ * @param {{collezioni: Array<object>, aggiornatoIl: string|null, opere: Array<{slug: string, data: object}>}} result
+ */
+export function withCollezioni(data, result) {
+  const changed = new Map(result.opere.map((o) => [o.slug, o.data]));
+  const opere = data.opere.map((o) => (changed.has(o.slug) ? { ...o, data: changed.get(o.slug), outdated: false } : o));
+  const collezioni = { list: [], problems: [], ...data.collezioni, aggiornatoIl: result.aggiornatoIl };
+  return withImplicit({ ...data, opere, collezioni }, result.collezioni);
 }
 
 function assertValid(problems, what) {
@@ -137,6 +170,13 @@ const sameProfilo = (a, b) => serializeProfilo({ ...a, aggiornatoIl: '' }) === s
 
 export const CHANGED_MEANWHILE_OPERA = 'Quest’opera è stata cambiata dopo che l’hai aperta. Torna alle opere, tocca ↻ e riaprila.';
 export const CHANGED_MEANWHILE_PROFILO = 'Il profilo è stato cambiato dopo che l’hai aperto. Torna alle opere, tocca ↻ e riaprilo.';
+export const CHANGED_MEANWHILE_COLLEZIONE = 'Questa collezione è stata cambiata dopo che l’hai aperta. Torna alle opere, tocca ↻ e riaprila.';
+
+const COLLEZIONI_PATH = `${COLLEZIONI_DIR}/${COLLEZIONI_FILE}`;
+/** A collection entry with exactly the keys of collezioni.json (no `implicit` flag). */
+const plainEntry = ({ nome, periodo, testo, inHome }) => ({ nome, periodo, testo, inHome });
+/** What an implicit collection (a name found only in the works) stands for. */
+const implicitEntry = (nome) => ({ nome, periodo: '', testo: '', inHome: false });
 
 export class Store {
   /**
@@ -234,9 +274,34 @@ export class Store {
   }
 
   /**
+   * Reads collezioni.json: { sha, file, problems }. `file` = { collezioni, aggiornatoIl } as stored, or
+   * null when there is no file (no collections: valid) or it cannot be read. A file that breaks the
+   * rules is still returned (its problems listed): writing over it validates the whole new file.
+   */
+  async readCollezioni(files) {
+    const entry = files.get(COLLEZIONI_PATH);
+    if (!entry) return { sha: null, file: null, problems: [] };
+    let file;
+    try {
+      file = JSON.parse(await this.gh.readText(entry.sha));
+    } catch (err) {
+      if (err instanceof GitHubError) throw err;
+      return { sha: entry.sha, file: null, problems: ['Il file delle collezioni non è leggibile.'] };
+    }
+    const invalid = validateCollezioni(file);
+    const problems = invalid.length ? [`Le collezioni hanno dati non validi (${invalid[0]}).`] : [];
+    if (!file || typeof file !== 'object' || !Array.isArray(file.collezioni)) return { sha: entry.sha, file: null, problems };
+    return { sha: entry.sha, file, problems };
+  }
+
+  /**
    * Loads everything the admin shows.
+   * `collezioni.list` = the entries of collezioni.json in their order, then the implicit collections
+   * (names found only in the works, flagged `implicit: true`; see collezioniWithImplicit).
    * @returns {Promise<{head: object, opere: Array<{slug: string, data: object, files: Set<string>, outdated: boolean}>,
-   *                    profilo: object|null, problems: string[]}>}  (see readOpere)
+   *                    profilo: object|null, problems: string[],
+   *                    collezioni: {list: Array<{nome: string, periodo: string, testo: string, inHome: boolean, implicit?: true}>,
+   *                                 aggiornatoIl: string|null, problems: string[]}}>}  (see readOpere)
    */
   async load() {
     const index = Promise.resolve()
@@ -244,13 +309,23 @@ export class Store {
       .catch(() => null); // thumbnails are optional
     const head = await this.gh.getHead();
     const files = await this.gh.listFiles(head.treeSha);
-    const [{ opere, problems }, profilo] = await Promise.all([this.readOpere(files), this.readProfilo(files)]);
+    const [{ opere, problems }, profilo, stored] = await Promise.all([
+      this.readOpere(files), this.readProfilo(files), this.readCollezioni(files),
+    ]);
     this.head = head;
     this.index = await index;
     if (this.cache && this.cache.prune) {
-      this.cache.prune(new Set([...opere.map((o) => o.sha), profilo && profilo.sha].filter(Boolean)));
+      this.cache.prune(new Set([...opere.map((o) => o.sha), profilo && profilo.sha, stored.sha].filter(Boolean)));
     }
-    return { head, opere, profilo: profilo && profilo.data, problems };
+    // Entries are normalised (a missing «testo» reads as ''): the forms always open; the problems
+    // stay listed in collezioni.problems.
+    const defined = stored.file ? usableCollezioni(stored.file.collezioni) : [];
+    const collezioni = {
+      list: collezioniWithImplicit(defined, opere),
+      aggiornatoIl: stored.file && typeof stored.file.aggiornatoIl === 'string' ? stored.file.aggiornatoIl : null,
+      problems: stored.problems,
+    };
+    return { head, opere, profilo: profilo && profilo.data, problems, collezioni };
   }
 
   /* ---------- images ---------- */
@@ -503,6 +578,189 @@ export class Store {
     });
     if (upload && upload.preview) this.previews.set(`${PROFILO_DIR}/${uploadName}`, URL.createObjectURL(upload.preview));
     return { action: 'profilo', profilo: saved, commitSha: done.commitSha };
+  }
+
+  /* ---------- collections ---------- */
+
+  /**
+   * The works and collezioni.json at `head`, for a collection commit. `defined` = the file's list
+   * normalised as load() shows it (usableCollezioni; [] when there is no file), so the entry the form
+   * was opened with compares equal, and the commit writes every entry in the contract's form. An
+   * unreadable file stops the save: writing a new one would silently drop every collection in it.
+   */
+  async readForCollezioni(head) {
+    const files = await this.gh.listFiles(head.treeSha);
+    const [{ opere }, stored] = await Promise.all([this.readOpere(files), this.readCollezioni(files)]);
+    if (stored.sha && !stored.file) {
+      throw new StoreError('Il file delle collezioni non è leggibile, quindi non posso cambiarlo. Avvisa Martino.');
+    }
+    return { opere, stored, defined: stored.file ? usableCollezioni(stored.file.collezioni) : [] };
+  }
+
+  /**
+   * Creates (nome = null) or updates a collection. One commit, which also renames the collection in
+   * every work that carries its old name in any spelling (the same slug, CONTRACTS.md 4.4: new
+   * `collezione` and `aggiornataIl`). An implicit collection (a name found only in the works) becomes
+   * an entry of collezioni.json, at the end.
+   * @param {{nome: string|null, fields: {nome: string, periodo: string, testo: string, inHome: boolean}, base?: object|null}} change
+   *   nome = the collection's name when the form was opened (null for a new one);
+   *   fields = parseCollezioneForm(...).fields;
+   *   base = the entry as the form was opened with (from load().collezioni.list; edits only): if the
+   *   stored one differs, the save stops with CHANGED_MEANWHILE_COLLEZIONE
+   * @returns {Promise<{action: 'collezione', created: boolean, previousNome: string|null, collezione: object,
+   *   collezioni: object[], aggiornatoIl: string|null, opere: Array<{slug: string, data: object}>,
+   *   rewritten: Array<{slug: string, from: string, to: string}>, commitSha: string}>}
+   *   collezioni / aggiornatoIl = collezioni.json as it is now; opere = the works this commit rewrote
+   *   (or, when nothing was written, the collection's works as they are); rewritten = the works this
+   *   commit rewrote with their `aggiornataIl` before (`from`) and now (`to`), so this phone's unsaved
+   *   edits of them can follow (app.js)
+   */
+  async saveCollezione({ nome = null, fields, base = null }, onProgress = () => {}) {
+    onProgress({ phase: 'commit' });
+    const entry = plainEntry(fields);
+    const isNew = nome == null;
+    const renamed = !isNew && entry.nome !== nome;
+    let result = null;
+    const done = await this.gh.commit({
+      prepare: async (head) => {
+        const { opere, stored, defined } = await this.readForCollezioni(head);
+        const index = isNew ? -1 : defined.findIndex((c) => sameCollezioneName(c.nome, nome));
+        const members = isNew ? [] : opere.filter((o) => inCollezione(o, nome));
+        // The works a rename writes: those not already carrying the new name exactly.
+        const toRename = renamed ? members.filter((o) => o.data.collezione !== entry.nome) : [];
+        const previous = index >= 0 ? defined[index] : members.length ? implicitEntry(nome) : null;
+        const unchanged = () => {
+          // Nothing to write: show the works of the collection as they are now.
+          result = {
+            action: 'collezione', created: isNew || index < 0, previousNome: nome, collezione: entry,
+            collezioni: defined, aggiornatoIl: stored.file ? stored.file.aggiornatoIl : null,
+            opere: opere.filter((o) => inCollezione(o, entry.nome)).map(({ slug, data }) => ({ slug, data })),
+            rewritten: [],
+          };
+          return null;
+        };
+        // An earlier attempt of this same save reached GitHub (answer lost, «Riprova»).
+        const savedAlready = defined.some((c) => sameCollezione(c, entry)) && !toRename.length;
+        if (!isNew && !previous) {
+          if (savedAlready) return unchanged();
+          throw new StoreError('Questa collezione non esiste più: forse è stata eliminata da un altro dispositivo.');
+        }
+        if (previous && base && !sameCollezione(previous, base)) {
+          if (savedAlready) return unchanged();
+          throw new StoreError(CHANGED_MEANWHILE_COLLEZIONE);
+        }
+        if (isNew && savedAlready) return unchanged();
+        // The name must give a slug of its own (the collection's address); a work's name that is not
+        // a collection yet may be taken over exactly (that defines it).
+        const slug = collezioneSlug(entry.nome);
+        const taken = collezioniWithImplicit(defined, opere).filter((c, i) => {
+          if (c.implicit) return !sameCollezioneName(c.nome, nome) && c.nome !== entry.nome;
+          return isNew || i !== index;
+        });
+        const clash = taken.find((c) => collezioneSlug(c.nome) === slug);
+        if (clash) throw new StoreError(`C’è già una collezione «${clash.nome}»: scegli un altro nome.`);
+        if (index >= 0 && sameCollezione(previous, entry)) return unchanged();
+
+        const now = this.now().toISOString();
+        const list = [...defined];
+        if (index >= 0) list[index] = entry;
+        else list.push(entry);
+        const file = { collezioni: list, aggiornatoIl: now };
+        assertValid(validateCollezioni(file), 'la collezione');
+        const writes = [{ path: COLLEZIONI_PATH, text: serializeCollezioni(file) }];
+        const rewritten = [];
+        const changes = [];
+        for (const o of toRename) {
+          const opera = { ...o.data, collezione: entry.nome, aggiornataIl: now };
+          assertValid(validateOpera(opera), `«${o.data.titolo || o.slug}»`);
+          writes.push({ path: `${OPERE_DIR}/${o.slug}/${OPERA_FILE}`, text: serializeOpera(opera) });
+          rewritten.push({ slug: o.slug, data: opera });
+          changes.push({ slug: o.slug, from: o.data.aggiornataIl, to: now });
+        }
+        result = {
+          action: 'collezione', created: index < 0, previousNome: nome, collezione: entry,
+          collezioni: list, aggiornatoIl: now, opere: rewritten, rewritten: changes,
+        };
+        return { message: commitMessage(index < 0 ? 'create-collezione' : 'update-collezione', entry.nome), files: writes };
+      },
+    });
+    return { ...result, commitSha: done.commitSha };
+  }
+
+  /**
+   * Deletes a collection: its entry leaves collezioni.json and its works (every spelling of its name,
+   * see inCollezione) get `collezione: ""` (they stay on the site, without a collection). One commit.
+   * For an implicit collection only the works change. Deleting one that is already gone writes nothing.
+   * @returns {Promise<{action: 'delete-collezione', nome: string, collezioni: object[], aggiornatoIl: string|null,
+   *   opere: Array<{slug: string, data: object}>, rewritten: Array<{slug: string, from: string, to: string}>,
+   *   skipped: boolean}>}  opere / rewritten as in saveCollezione
+   */
+  async deleteCollezione(nome, onProgress = () => {}) {
+    onProgress({ phase: 'commit' });
+    let result = null;
+    const res = await this.gh.commit({
+      prepare: async (head) => {
+        const { opere, stored, defined } = await this.readForCollezioni(head);
+        const index = defined.findIndex((c) => sameCollezioneName(c.nome, nome));
+        const members = opere.filter((o) => inCollezione(o, nome));
+        result = {
+          action: 'delete-collezione', nome, collezioni: defined, aggiornatoIl: stored.file ? stored.file.aggiornatoIl : null,
+          opere: [], rewritten: [],
+        };
+        if (index < 0 && !members.length) return null; // already gone
+        const now = this.now().toISOString();
+        const writes = [];
+        if (index >= 0) {
+          const file = { collezioni: defined.filter((_, i) => i !== index), aggiornatoIl: now };
+          assertValid(validateCollezioni(file), 'le collezioni');
+          writes.push({ path: COLLEZIONI_PATH, text: serializeCollezioni(file) });
+          Object.assign(result, { collezioni: file.collezioni, aggiornatoIl: now });
+        }
+        for (const o of members) {
+          const opera = { ...o.data, collezione: '', aggiornataIl: now };
+          assertValid(validateOpera(opera), `«${o.data.titolo || o.slug}»`);
+          writes.push({ path: `${OPERE_DIR}/${o.slug}/${OPERA_FILE}`, text: serializeOpera(opera) });
+          result.opere.push({ slug: o.slug, data: opera });
+          result.rewritten.push({ slug: o.slug, from: o.data.aggiornataIl, to: now });
+        }
+        return { message: commitMessage('delete-collezione', nome), files: writes };
+      },
+    });
+    return { ...result, skipped: Boolean(res.skipped) };
+  }
+
+  /**
+   * New order of the collections: `names` first to last (implicit ones listed here become entries of
+   * collezioni.json). Names are matched by slug, like the works (a name spelt differently meanwhile is
+   * the same collection, and no two entries can share a slug). Collections added meanwhile on another
+   * device (not in `names`) follow at the end, where a new one goes; names that no longer exist are
+   * left out. Only collezioni.json is written. One commit, none when the order is already this one.
+   * @param {string[]} names
+   * @returns {Promise<{action: 'reorder-collezioni', collezioni: object[], aggiornatoIl: string|null, opere: [],
+   *   rewritten: [], skipped: boolean}>}
+   */
+  async reorderCollezioni(names, onProgress = () => {}) {
+    onProgress({ phase: 'commit' });
+    let result = null;
+    const res = await this.gh.commit({
+      prepare: async (head) => {
+        const { opere, stored, defined } = await this.readForCollezioni(head);
+        const bySlug = new Map(collezioniWithImplicit(defined, opere).map((c) => [collezioneSlug(c.nome), plainEntry(c)]));
+        const wanted = [...new Set(names.map((n) => collezioneSlug(n)))].filter((slug) => bySlug.has(slug));
+        const list = [...wanted.map((slug) => bySlug.get(slug)), ...defined.filter((c) => !wanted.includes(collezioneSlug(c.nome)))];
+        result = {
+          action: 'reorder-collezioni', collezioni: defined, aggiornatoIl: stored.file ? stored.file.aggiornatoIl : null,
+          opere: [], rewritten: [],
+        };
+        if (JSON.stringify(list) === JSON.stringify(defined)) return null; // already in this order
+        const now = this.now().toISOString();
+        const file = { collezioni: list, aggiornatoIl: now };
+        assertValid(validateCollezioni(file), 'le collezioni');
+        Object.assign(result, { collezioni: list, aggiornatoIl: now });
+        return { message: commitMessage('reorder-collezioni'), files: [{ path: COLLEZIONI_PATH, text: serializeCollezioni(file) }] };
+      },
+    });
+    return { ...result, skipped: Boolean(res.skipped) };
   }
 
   /* ---------- publishing ---------- */

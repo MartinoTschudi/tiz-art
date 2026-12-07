@@ -1,55 +1,85 @@
 ---
 /**
- * Home series section (frames 1b / 1c): the series title in Bricolage 800 with its year in her hand,
- * the series line from SERIE_NOTE (lib/site.ts), up to 5 of its works hung by eye (HungWorks) and
- * the link to all works. `series` comes from lib/composition.ts → pickSeries; without a series
- * (name null) the section is "Le ultime opere". Nothing is rendered when there is no work to show.
+ * Home series sections (frames 1b / 1c): one section per series with «In home» switched on in the
+ * admin, in the collections' order (lib/composition.ts → homeSections). Each: the series name in
+ * Bricolage 800 with its period in her hand (its own `periodo`, else the years of its works), the
+ * first paragraph of its text (lib/collezioni.ts → serieNote: the whole text is on Opere), up to 5 of
+ * its works hung by eye (HungWorks, the cycles continuing from section to section) and «Tutta la
+ * serie →» to its group on Opere. Without such a section: one "Le ultime opere" section (serie null)
+ * with the first works. «Tutte le {n} opere →» once, after the last section. Nothing is rendered
+ * when there is no section.
  */
 import HungWorks from '../HungWorks.astro';
-import { SERIE_NOTE, routes } from '../lib/site';
-import type { ComposableOpera } from '../lib/opere';
-import { isLongTitle, type Series } from '../lib/composition';
+import { routes } from '../lib/site';
+import type { ComposableOpera, Opera } from '../lib/opere';
+import { isLongTitle, type HomeSection } from '../lib/composition';
+import { serieNote, type Serie } from '../lib/collezioni';
 import { allWorksLabel } from '../lib/home';
 
 interface Props {
-  series: Series<ComposableOpera>;
+  sections: HomeSection<Serie<Opera>, ComposableOpera>[];
   /** Number of published works (for "Tutte le {n} opere"). */
   total: number;
 }
 
-const { series, total } = Astro.props;
-const title = series.name ?? 'Le ultime opere';
-// A series name over 40 characters (up to 120 are allowed) gets the next smaller size.
-const long = isLongTitle(title);
-const note = series.name ? SERIE_NOTE[series.name] : undefined;
+const { sections, total } = Astro.props;
+
+let start = 0;
+const items = sections.map(({ serie, works }) => {
+  const title = serie?.nome ?? 'Le ultime opere';
+  const offset = start;
+  start += works.length;
+  return {
+    id: serie ? `home-${serie.anchor}` : 'home-ultime-opere',
+    title,
+    // A series name over 40 characters (up to 120 are allowed) gets the next smaller size.
+    long: isLongTitle(title),
+    periodo: serie?.periodo ?? '',
+    note: serie ? serieNote(serie.testo) : '',
+    href: serie ? routes.serie(serie.anchor) : null,
+    opere: works.map((work) => work.opera),
+    offset,
+  };
+});
 ---
 
 {
-  series.works.length > 0 && (
-    <section class="home-series" aria-labelledby="home-serie">
+  items.map(({ id, title, long, periodo, note, href, opere, offset }) => (
+    <section class="home-series" aria-labelledby={id}>
       <div class="container">
         <header class="home-series__head">
-          <h2 class:list={['home-series__title', long && 'home-series__title--long']} id="home-serie">
+          <h2 class:list={['home-series__title', long && 'home-series__title--long']} id={id}>
             {title}
-            {series.name && series.year && (
+            {periodo && (
               <>
                 {' '}
-                <span class="home-series__year">{series.year}</span>
+                <span class="home-series__year">{periodo}</span>
               </>
             )}
           </h2>
           {note && <p class="home-series__note">{note}</p>}
         </header>
         <div class="home-series__works">
-          <HungWorks opere={series.works.map((work) => work.opera)} headingLevel={3} showSize={false} />
+          <HungWorks opere={opere} offset={offset} headingLevel={3} showSize={false} />
         </div>
-        <p class="home-series__more">
-          <a class="tiz-marker" href={routes.opere}>
-            {allWorksLabel(total)} <span aria-hidden="true">→</span>
-          </a>
-        </p>
+        {href && (
+          <p class="home-series__serie">
+            <a href={href}>
+              Tutta la serie <span aria-hidden="true">→</span>
+            </a>
+          </p>
+        )}
       </div>
     </section>
+  ))
+}
+{
+  items.length > 0 && (
+    <p class="home-series__more container">
+      <a class="tiz-marker" href={routes.opere}>
+        {allWorksLabel(total)} <span aria-hidden="true">→</span>
+      </a>
+    </p>
   )
 }
 
@@ -103,6 +133,25 @@ const note = series.name ? SERIE_NOTE[series.name] : undefined;
     padding-block: 36px 24px;
   }
 
+  /* «Tutta la serie →»: a quiet text link (the marker is for «Tutte le opere» only), 44 px to tap. */
+  .home-series__serie {
+    display: flex;
+    padding-bottom: var(--tiz-s4);
+  }
+
+  .home-series__serie a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tiz-hit);
+    color: var(--tiz-terra-2);
+    font: 500 var(--tiz-body) / 1 var(--tiz-font-voce);
+    text-decoration: none;
+  }
+
+  .home-series__serie a:hover {
+    color: var(--tiz-rosso);
+  }
+
   .home-series__more {
     padding-block: var(--tiz-s2) 64px;
   }
@@ -144,6 +193,15 @@ const note = series.name ? SERIE_NOTE[series.name] : undefined;
 
     .home-series__works {
       padding-block: 40px;
+    }
+
+    .home-series__serie {
+      justify-content: center;
+      padding-bottom: var(--tiz-s5);
+    }
+
+    .home-series__serie a {
+      font-size: var(--tiz-lead);
     }
 
     .home-series__more {

@@ -1,6 +1,7 @@
 /**
  * Data rules of the portfolio (CONTRACTS.md section 4), with no DOM and no network:
- * slugs, parsing of what she types, validation and serialisation of opera.json / profilo.json.
+ * slugs, parsing of what she types, validation and serialisation of opera.json / profilo.json /
+ * collezioni.json.
  *
  * Everything is validated here BEFORE a commit: a file that breaks the schema would stop the
  * site build, so the admin must never write one.
@@ -11,9 +12,15 @@ export const OPERE_DIR = 'src/content/opere';
 export const PROFILO_DIR = 'src/content/profilo';
 export const OPERA_FILE = 'opera.json';
 export const PROFILO_FILE = 'profilo.json';
+export const COLLEZIONI_DIR = 'src/content/collezioni';
+export const COLLEZIONI_FILE = 'collezioni.json';
 
 export const MAX_IMMAGINI = 8;
-export const LIMITS = { titolo: 120, tecnica: 120, collezione: 120, testo: 5000, motto: 160, bio: 8000, slug: 60 };
+export const MAX_COLLEZIONI = 50;
+export const LIMITS = {
+  titolo: 120, tecnica: 120, collezione: 120, testo: 5000, motto: 160, bio: 8000, slug: 60,
+  periodo: 40, testoCollezione: 2000,
+};
 export const ANNO_MIN = 1900;
 export const ANNO_MAX = 2100;
 export const MISURA_MAX = 1000;
@@ -30,6 +37,9 @@ export const OPERA_KEYS = [
   'ordine', 'inEvidenza', 'pubblicata', 'creataIl', 'aggiornataIl',
 ];
 export const PROFILO_KEYS = ['motto', 'bio', 'ritratto', 'aggiornatoIl'];
+/** collezioni.json (CONTRACTS.md 4.4): the file, and each entry of its list. */
+export const COLLEZIONI_KEYS = ['collezioni', 'aggiornatoIl'];
+export const COLLEZIONE_KEYS = ['nome', 'periodo', 'testo', 'inHome'];
 
 export const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const IMAGE_FILE_RE = /^[a-z0-9][a-z0-9._-]*\.(jpg|jpeg|png|webp)$/;
@@ -209,6 +219,30 @@ export function parseOperaForm(form, { untitled = '' } = {}) {
   };
 }
 
+/**
+ * Form values of a collection → clean fields, or errors by field name. `taken` = the names of the
+ * other collections: a name whose slug (collezioneSlug) is already used is refused, since the slug is
+ * the collection's address on the site (`/opere/#serie-<slug>`) and in the admin.
+ * @returns {{fields: {nome: string, periodo: string, testo: string, inHome: boolean}|null, errors: Record<string, string>}}
+ */
+export function parseCollezioneForm(form, { taken = [] } = {}) {
+  const errors = {};
+  const nome = cleanLine(form.nome);
+  if (!nome) errors.nome = 'Scrivi il nome della collezione.';
+  else if (nome.length > LIMITS.collezione) errors.nome = `Il nome può avere al massimo ${LIMITS.collezione} caratteri.`;
+  else if (taken.some((other) => collezioneSlug(other) === collezioneSlug(nome))) {
+    errors.nome = 'C’è già una collezione con questo nome: scegline un altro.';
+  }
+  const periodo = cleanLine(form.periodo);
+  if (periodo.length > LIMITS.periodo) errors.periodo = `Al massimo ${LIMITS.periodo} caratteri, per esempio 2022–2024.`;
+  const testo = cleanText(form.testo);
+  if (testo.length > LIMITS.testoCollezione) {
+    errors.testo = `Il testo può avere al massimo ${LIMITS.testoCollezione} caratteri (ora ne ha ${testo.length}).`;
+  }
+  if (Object.keys(errors).length) return { fields: null, errors };
+  return { fields: { nome, periodo, testo, inHome: Boolean(form.inHome) }, errors };
+}
+
 /* ---------- validation (section 4) ---------- */
 
 const isIso = (v) => typeof v === 'string' && ISO_UTC_RE.test(v) && !Number.isNaN(Date.parse(v));
@@ -293,6 +327,46 @@ export function validateProfilo(p) {
   return problems;
 }
 
+/**
+ * All problems of a collezioni.json object (empty array = valid): strict keys in the file and in
+ * every entry, the limits of CONTRACTS.md 4.4, and no two names with the same slug.
+ */
+export function validateCollezioni(c) {
+  const problems = [];
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return ['non è un oggetto JSON'];
+  checkKeys(c, COLLEZIONI_KEYS, problems);
+  if (!Array.isArray(c.collezioni)) {
+    problems.push('«collezioni» deve essere una lista');
+  } else {
+    if (c.collezioni.length > MAX_COLLEZIONI) problems.push(`al massimo ${MAX_COLLEZIONI} collezioni`);
+    const slugs = new Map();
+    c.collezioni.forEach((entry, i) => {
+      const own = [];
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+        own.push('non è un oggetto JSON');
+      } else {
+        checkKeys(entry, COLLEZIONE_KEYS, own);
+        checkString(entry, 'nome', LIMITS.collezione, own, { required: true });
+        checkString(entry, 'periodo', LIMITS.periodo, own);
+        for (const key of ['nome', 'periodo']) {
+          if (typeof entry[key] === 'string' && entry[key] !== entry[key].trim()) own.push(`«${key}» ha spazi all’inizio o alla fine`);
+        }
+        checkString(entry, 'testo', LIMITS.testoCollezione, own);
+        if (typeof entry.inHome !== 'boolean') own.push('«inHome» deve essere vero o falso');
+        if (typeof entry.nome === 'string' && entry.nome.trim()) {
+          const slug = collezioneSlug(entry.nome);
+          if (slugs.has(slug)) own.push(`ha lo stesso nome della collezione «${slugs.get(slug)}»`);
+          else slugs.set(slug, entry.nome);
+        }
+      }
+      const label = entry && typeof entry.nome === 'string' && entry.nome ? `«${entry.nome}»` : `n. ${i + 1}`;
+      for (const p of own) problems.push(`collezione ${label}: ${p}`);
+    });
+  }
+  if (!isIso(c.aggiornatoIl)) problems.push('«aggiornatoIl» non è una data ISO (UTC)');
+  return problems;
+}
+
 /* ---------- serialisation ---------- */
 
 function serialize(obj, keys) {
@@ -307,6 +381,109 @@ export function serializeOpera(opera) {
 /** profilo.json text: documented key order, 2-space indent, trailing newline. */
 export function serializeProfilo(profilo) {
   return serialize(profilo, PROFILO_KEYS);
+}
+
+/** collezioni.json text: documented key order in the file and in every entry, 2-space indent, trailing newline. */
+export function serializeCollezioni(file) {
+  const entries = Array.isArray(file.collezioni)
+    ? file.collezioni.map((c) => Object.fromEntries(COLLEZIONE_KEYS.map((k) => [k, c[k]])))
+    : file.collezioni;
+  return serialize({ ...file, collezioni: entries }, COLLEZIONI_KEYS);
+}
+
+/* ---------- collections (CONTRACTS.md 4.4) ---------- */
+
+/**
+ * The slug of a collection's name (the same rule as an artwork's slug): its address in the admin
+ * (`#/collezione/<slug>`) and on the site (`/opere/#serie-<slug>`). Unique among the collections.
+ */
+export function collezioneSlug(nome) {
+  return slugify(nome);
+}
+
+/**
+ * The slug of a work's `collezione` (or of any collection name), '' when it is empty. A work belongs
+ * to a collection when the two slugs are equal (CONTRACTS.md 4.4): «noi, DONNA.», «Noi, donna» and
+ * «noi,  DONNA.» are the same collection, as they are on the site.
+ */
+export function collezioneKey(nome) {
+  const name = typeof nome === 'string' ? nome.trim() : '';
+  return name ? collezioneSlug(name) : '';
+}
+
+/** Do the names `a` and `b` stand for the same collection (equal slugs; never for an empty name)? */
+export function sameCollezioneName(a, b) {
+  const key = collezioneKey(a);
+  return key !== '' && key === collezioneKey(b);
+}
+
+/** The collection of `list` whose name has the slug of `nome` (any spelling of it), or null. */
+export function findCollezione(list, nome) {
+  return list.find((c) => sameCollezioneName(c.nome, nome)) || null;
+}
+
+/** The collection whose slug is `slug` (the admin's route), or null. */
+export function findCollezioneBySlug(list, slug) {
+  return list.find((c) => collezioneSlug(c.nome) === slug) || null;
+}
+
+/**
+ * Does this work (an { data } item or a plain opera object) belong to the collection `nome`? Its
+ * `collezione` must give the same slug (collezioneKey): capitals, accents, punctuation and spaces do
+ * not count.
+ */
+export function inCollezione(opera, nome) {
+  const data = opera.data || opera;
+  return sameCollezioneName(data.collezione, nome);
+}
+
+/** Same collection entry (name, period, text, «In home»)? The `implicit` flag does not count. */
+export function sameCollezione(a, b) {
+  return Boolean(a && b) && COLLEZIONE_KEYS.every((k) => a[k] === b[k]);
+}
+
+/**
+ * An entry of collezioni.json as the admin holds it: exactly the keys of the contract, a `periodo`
+ * or `testo` that is missing or not a text reads as '', `inHome` is true only when it is `true`. A
+ * hand-edited file with such a mistake still opens in the forms (its problems are listed by
+ * validateCollezioni), and the next save writes the entry right. `nome` is kept as it is.
+ */
+export function normalizeCollezione(c) {
+  return {
+    nome: c.nome,
+    periodo: typeof c.periodo === 'string' ? c.periodo : '',
+    testo: typeof c.testo === 'string' ? c.testo : '',
+    inHome: c.inHome === true,
+  };
+}
+
+/** The entries of a collezioni.json list the admin can use (objects with a text `nome`), normalised. */
+export function usableCollezioni(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter((c) => c && typeof c === 'object' && !Array.isArray(c) && typeof c.nome === 'string')
+    .map(normalizeCollezione);
+}
+
+/**
+ * What the admin lists: the entries of collezioni.json (`defined`, in their order, normalised) followed
+ * by the *implicit* collections: the non-empty `collezione` names of the works whose slug matches no
+ * entry, one per slug, in the order they first appear in `opere` (pass them in display order), named
+ * with the first spelling met. An implicit one is
+ * { nome, periodo: '', testo: '', inHome: false, implicit: true }.
+ * @param {Array<object>} defined
+ * @param {Array<{data: object}|object>} opere
+ */
+export function collezioniWithImplicit(defined, opere) {
+  const list = usableCollezioni(defined);
+  const known = new Set(list.map((c) => collezioneSlug(c.nome)));
+  for (const o of opere) {
+    const data = o.data || o;
+    const key = collezioneKey(data.collezione);
+    if (!key || known.has(key)) continue;
+    known.add(key);
+    list.push({ nome: data.collezione.trim(), periodo: '', testo: '', inHome: false, implicit: true });
+  }
+  return list;
 }
 
 /* ---------- order, names, commit messages ---------- */
@@ -335,6 +512,7 @@ export function portraitFileName(random = randomId(6)) {
   return `ritratto-${random}.jpg`;
 }
 
+/** Italian commit message (CONTRACTS.md 7.4); `titolo` = the work's title or the collection's name. */
 export function commitMessage(action, titolo = '') {
   switch (action) {
     case 'create':
@@ -347,6 +525,14 @@ export function commitMessage(action, titolo = '') {
       return 'opere: nuovo ordine';
     case 'profilo':
       return 'profilo: aggiornato';
+    case 'create-collezione':
+      return `collezione: aggiunta «${titolo}»`;
+    case 'update-collezione':
+      return `collezione: modificata «${titolo}»`;
+    case 'delete-collezione':
+      return `collezione: eliminata «${titolo}»`;
+    case 'reorder-collezioni':
+      return 'collezioni: nuovo ordine';
     default:
       throw new Error(`commitMessage: azione sconosciuta ${action}`);
   }

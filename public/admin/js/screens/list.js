@@ -1,7 +1,8 @@
 /**
  * "Le mie opere": publish status, the list of works (tap = edit; a hidden work greyed out; which
  * works are really in the home composition), "Cambia l’ordine" mode with up/down buttons (saved as
- * one commit; «Annulla» asks when something moved), links to the profile, reload and "Esci".
+ * one commit; «Annulla» asks when something moved), links to the profile and the collections, reload
+ * and "Esci".
  */
 import { h, icon, picture, topbar, stickyBar, confirmSheet } from '../ui.js';
 import { formatMisure } from '../model.js';
@@ -52,14 +53,15 @@ function badges(data, inHome) {
   ];
 }
 
-function countLine(opere) {
+/** «12 opere · 2 nascoste» (also used by the collections screen). */
+export function countLine(opere) {
   const hidden = opere.filter((o) => !o.data.pubblicata).length;
   const total = `${opere.length} ${opere.length === 1 ? 'opera' : 'opere'}`;
   return hidden ? `${total} · ${hidden} ${hidden === 1 ? 'nascosta' : 'nascoste'}` : total;
 }
 
 /**
- * @param {object} app  app API: state, store, go, reload, logout, saveOrder
+ * @param {object} app  app API: state, store, reload, logout, saveOrder
  */
 export function renderList(app) {
   const { state } = app;
@@ -175,11 +177,13 @@ export function renderList(app) {
           h('button', { type: 'button', class: 'btn btn-secondary btn-small', onClick: () => app.reload({ manual: true }) }, icon('refresh'), 'Riprova')),
       );
     }
-    if (data.problems.length) {
+    // collezioni.json's own problems too: a broken file stops every collection save
+    const problems = [...data.problems, ...(data.collezioni ? data.collezioni.problems : [])];
+    if (problems.length) {
       children.push(
         h('div', { class: 'notice notice-warn', role: 'alert' },
           h('p', {}, 'Attenzione, alcuni dati hanno un problema. Avvisa Martino:'),
-          h('ul', {}, data.problems.map((p) => h('li', {}, p)))),
+          h('ul', {}, problems.map((p) => h('li', {}, p)))),
       );
     }
     if (ordering) {
@@ -196,6 +200,7 @@ export function renderList(app) {
           { class: 'list-tools' },
           h('p', { class: 'list-count' }, countLine(opere)),
           h('a', { class: 'btn btn-secondary btn-small', href: '#/profilo' }, icon('user'), 'Profilo'),
+          h('a', { class: 'btn btn-secondary btn-small', href: '#/collezioni' }, icon('collezioni'), 'Collezioni'),
           opere.length > 1
             ? h('button', { type: 'button', class: 'btn btn-secondary btn-small', onClick: startOrdering }, icon('reorder'), 'Cambia l’ordine')
             : null,

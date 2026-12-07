@@ -17,10 +17,11 @@ setup: [docs/SETUP.md](docs/SETUP.md).
   `public/admin/auth.json` is the encrypted admin login: only the setup page (`<site>/admin/setup/`) or
   `npm run admin:setup` writes it; never edit or "fix" it by hand. `public/admin/auth.dev.json` is local only
   (git-ignored).
-- **Content belongs to the admin.** `src/content/opere/**` and `src/content/profilo/**` are written by
-  Tiziana's admin. Do not edit them unless asked; if you must, keep the admin's exact format
-  (`JSON.stringify(data, null, 2)` + final newline, keys in contract order; `npm run check:content` warns
-  otherwise) and never rename an artwork folder (the folder name is the slug, i.e. the public URL).
+- **Content belongs to the admin.** `src/content/opere/**`, `src/content/profilo/**` and
+  `src/content/collezioni/**` are written by Tiziana's admin. Do not edit them unless asked; if you must,
+  keep the admin's exact format (`JSON.stringify(data, null, 2)` + final newline, keys in contract order;
+  `npm run check:content` warns otherwise) and never rename an artwork folder (the folder name is the slug,
+  i.e. the public URL).
 - `src/data/sito.json` holds fixed settings; the Web3Forms key in it is public by design.
 
 ## Commands

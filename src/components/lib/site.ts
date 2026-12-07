@@ -36,6 +36,8 @@ export const routes = {
   home: withBase(),
   opere: withBase('opere/'),
   opera: (slug: string) => withBase(`opere/${slug}/`),
+  /** A series' group on Opere: `anchor` = its Serie.anchor ("serie-noi-donna", lib/collezioni.ts). */
+  serie: (anchor: string) => withBase(`opere/#${anchor}`),
   chiSono: withBase('chi-sono/'),
   contatti: withBase('contatti/'),
   /** Contact form with the artwork pre-selected (read by ContactForm). */
@@ -44,10 +46,3 @@ export const routes = {
   contattiGrazie: withBase('contatti/grazie/'),
 } as const;
 
-/**
- * Short line under a series title on the home page (site copy, not admin data). Keyed by the exact
- * `collezione`; a series without an entry simply shows no line.
- */
-export const SERIE_NOTE: Record<string, string> = {
-  'noi, DONNA.': 'Sorellanza, coraggio, gioventù, istinto. Donne che chiudono gli occhi per guardarsi dentro.',
-};

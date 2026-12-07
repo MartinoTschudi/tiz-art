@@ -26,7 +26,14 @@ export function personJsonLd({ description, image }: { description?: string; ima
 /** Centimetres as a schema.org QuantitativeValue (UN/CEFACT code CMT). */
 const centimetres = (value: number) => ({ '@type': 'QuantitativeValue', value, unitCode: 'CMT', unitText: 'cm' });
 
-export function artworkJsonLd(opera: Opera, { images, description }: { images: string[]; description: string }): JsonLd {
+/**
+ * The artwork. `serie` = its series (lib/collezioni.ts) with the absolute URL of its group on Opere;
+ * omitted when the work has none.
+ */
+export function artworkJsonLd(
+  opera: Opera,
+  { images, description, serie }: { images: string[]; description: string; serie?: { nome: string; url: string } },
+): JsonLd {
   const { data } = opera;
   return {
     '@type': 'VisualArtwork',
@@ -40,7 +47,7 @@ export function artworkJsonLd(opera: Opera, { images, description }: { images: s
     ...(data.tecnica ? { artMedium: data.tecnica } : {}),
     ...(data.anno ? { dateCreated: String(data.anno) } : {}),
     ...(formatDimensions(data) ? { width: centimetres(data.larghezza!), height: centimetres(data.altezza!) } : {}),
-    ...(data.collezione ? { isPartOf: { '@type': 'CreativeWorkSeries', name: data.collezione } } : {}),
+    ...(serie ? { isPartOf: { '@type': 'CreativeWorkSeries', name: serie.nome, url: serie.url } } : {}),
   };
 }
 

@@ -46,6 +46,7 @@ src/content/opere/<slug>/opera.json      one folder per artwork (written by the 
 src/content/opere/<slug>/<image>.jpg     its photos (written by the admin)
 src/content/profilo/profilo.json         bio etc. (written by the admin)
 src/content/profilo/<image>.jpg          optional portrait (written by the admin)
+src/content/collezioni/collezioni.json   the collections (series) and their order (written by the admin; optional)
 src/data/sito.json               fixed technical config (NOT editable in the admin)
 src/layouts/, src/components/, src/styles/, src/pages/   site agent
 src/pages/admin/anteprime.json.ts         site agent (thumbnail index for the admin, section 6)
@@ -151,15 +152,63 @@ package.json, CONTRACTS.md       fixed — do not edit (report needed changes in
 (old WordPress paths → new paths). Read by the site at build time and by the admin at runtime
 (`<base>/admin/../` is not reachable for `src/` files, so the admin gets owner/repo/branch from `auth.json`).
 
+### 4.4 Collections — `src/content/collezioni/collezioni.json`
+
+```json
+{
+  "collezioni": [
+    {
+      "nome": "noi, DONNA.",
+      "periodo": "2023",
+      "testo": "Sorellanza, coraggio, gioventù, istinto. Donne che chiudono gli occhi per guardarsi dentro.",
+      "inHome": true
+    }
+  ],
+  "aggiornatoIl": "2026-12-07T12:00:00.000Z"
+}
+```
+
+| field | type | rule |
+|---|---|---|
+| `collezioni` | object[] | 0–50 entries; the array order is the display order (the groups on `/opere/`, the sections of the home page) |
+| `nome` | string | required, 1–120 chars, no spaces at the start or end (rejected, not stripped). Its slug (the artwork slug rule of 4.1: `slugify(nome)`, at most 60 chars, `"opera"` when nothing is left) must be unique in the list, so two names may not differ only in capitals, accents or punctuation; it is the collection's anchor on the site, `serie-<slug>` |
+| `periodo` | string | free text such as «2023», «2022–2024», «aprile – maggio 2023»; may be `""`, ≤ 40 chars, no spaces at the start or end. `""` = the site shows the years of its published works («2023», or «2022–2024» when they differ; nothing when none has a year) |
+| `testo` | string | may be `""`, ≤ 2000 chars, plain text like an artwork's `testo` (`\n\n` = paragraph) |
+| `inHome` | boolean | the home page shows this collection as a section of its own (5.1) |
+| `aggiornatoIl` | string | ISO 8601 UTC |
+
+- Strict (unknown keys refused, in the file and in every entry), keys in the order above, 2-space JSON +
+  trailing newline, like every file of section 4.
+- **The file is optional.** Without it there are no defined collections and everything still works.
+- **Link to the works**: `opera.json` is unchanged. A work belongs to a collection when the slug of its
+  `collezione` (non-empty after trimming) equals the slug of the collection's `nome`: capitals, accents,
+  punctuation and spaces do not count, so «noi, DONNA.», «Noi, donna» and «noi,  DONNA.» are one collection
+  (the site, the admin and `npm run check:content` apply the same rule). A non-empty `collezione` whose
+  slug matches no entry is an *implicit* collection: name only (`periodo` `""`, `testo` `""`, `inHome`
+  false), one per slug, named with the first spelling met in display order, placed after the defined ones
+  in the order of its first work in display order; there is never an implicit collection with the slug
+  of a defined one (those works belong to the defined one). `npm run check:content` only **warns** about
+  an implicit collection, and about a `collezione` that is a different spelling of a defined `nome` (a hand
+  edit must never stop the deploy); the admin lists an implicit one as «non ancora sistemata», and saving
+  it there adds it to the file. The admin's «Collezione» shows a different spelling as the collection it
+  belongs to, and saving the work writes the collection's `nome`.
+- A collection without a published work is not shown on the site.
+- The admin renames a collection in the same commit as every `opera.json` that carries its old name in any
+  spelling (its slug; new `collezione`, new `aggiornataIl`); deleting a collection sets `collezione` to `""`
+  in its works (the same ones; they stay on the site, without a collection).
+- The admin reads an entry with a `periodo` or `testo` that is missing or not a string as `""`, and an
+  `inHome` that is not `true` as false (the file's problem is still listed); its next save of the file
+  writes the entry in this form.
+
 ## 5. Public site (site agent)
 
 ### 5.1 Pages (all Italian, all under BASE_PATH, trailing slash always)
 
 | path | content |
 |---|---|
-| `/` | **Hero composition**: the motto (last word in rosso; the artist's name when the motto is empty) and up to 3 works = the first 3 published `inEvidenza` works in display order, filled up with the first published works not already picked when fewer than 3. Slots by aspect ratio: the most square → large (ties: larger canvas, then display order), the tallest of the rest → narrow, the other → small; the handwritten note "{titolo}, {anno}" under the large one; the intro paragraph with "Guarda le opere →". Below 1024 px: motto → the large work → paragraph. Then the **series section**: the `collezione` of the first hero work (else the most common non-empty one) with the highest `anno` of its works and up to 5 of its published works that are not in the hero or the quote ("Le ultime opere" and the first 5 such works when no work has a series), and the link "Tutte le {n} opere →". Then the **quote band**: the first sentence (20–140 chars) of a published work's text outside the hero, searched from the last work in display order backwards, with that painting; hidden when there is none; the attribution links to the work. Then the large home footer. No bio teaser, no contact call-to-action |
-| `/opere/` | ONE list of all published works in display order (`ordine`), hung at real relative scale ("{n} tele, appese come nello studio"; "1 tela"). No grouping or filtering by `collezione` |
-| `/opere/<slug>/` | the cover on a stage with the work's brushstroke behind it (whole painting); with 2 or more photos all of them as thumbnails under it, the one on the stage marked (tap = swap the stage image; without JS a link to the full-size JPEG); tap on the stage = full-screen viewer with zoom, keyboard + swipe; "{nn} / {total} · {collezione}" (series part omitted when empty), title, `<dl>` Anno / Misure / Tecnica (empty ones skipped), her text + her signature (the block is omitted when the text is empty), "Chiedi di quest’opera →" → `/contatti/?opera=<slug>`, previous/next work (wrapping around; with two published works only the other one, as next on the first and previous on the second). Phone: a fixed bottom bar with ← · the button · → |
+| `/` | **Hero composition**: the motto (last word in rosso; the artist's name when the motto is empty) and up to 3 works = the first 3 published `inEvidenza` works in display order, filled up with the first published works not already picked when fewer than 3. Slots by aspect ratio: the most square → large (ties: larger canvas, then display order), the tallest of the rest → narrow, the other → small; the handwritten note "{titolo}, {anno}" under the large one; the intro paragraph with "Guarda le opere →". Below 1024 px: motto → the large work → paragraph. Then the **series sections**: one per collection with `inHome` (4.4), in the collections' order, each with its name and its period in her hand (its `periodo`, else the years of its published works), the first paragraph of its `testo` (cut at a word with "…" over 200 chars), up to 5 of its published works that are not in the hero or the quote, and "Tutta la serie →" → `/opere/#serie-<slug>`; a collection with no such work left is skipped. None → one "Le ultime opere" section with the first 5 published works outside hero and quote. "Tutte le {n} opere →" once, after the last section. Then the **quote band**: the first sentence (20–140 chars) of a published work's text outside the hero, searched from the last work in display order backwards, with that painting; hidden when there is none; the attribution links to the work. Then the large home footer. No bio teaser, no contact call-to-action |
+| `/opere/` | All published works hung at real relative scale ("{n} tele, appese come nello studio"; "1 tela"; always every work). With at least one series: the works grouped by collection (4.4: the defined ones in the file's order, then the implicit ones; only those with a published work), each group a `<section id="serie-<slug>">` (unique: one group per slug, 4.4) under a small, quiet heading "{nome} · {period}" (id `titolo-<section id>`, never equal to a section's id; period as on the home page; omitted when empty) and its `testo` as plain-text paragraphs; then "Altre opere" (`#altre-opere`) with every work without a collection. Works keep their display order (`ordine`) inside a group. Without any series: ONE list in display order, no headings. No filtering |
+| `/opere/<slug>/` | the cover on a stage with the work's brushstroke behind it (whole painting); with 2 or more photos all of them as thumbnails under it, the one on the stage marked (tap = swap the stage image; without JS a link to the full-size JPEG); tap on the stage = full-screen viewer with zoom, keyboard + swipe; "{nn} / {total} · {collezione}" (series part omitted when empty; the name is the collection's `nome` (4.4: a different spelling in the work shows the defined name) and links to `/opere/#serie-<slug>`, phones included), title, `<dl>` Anno / Misure / Tecnica (empty ones skipped), her text + her signature (the block is omitted when the text is empty), "Chiedi di quest’opera →" → `/contatti/?opera=<slug>`, previous/next work (wrapping around; with two published works only the other one, as next on the first and previous on the second). Phone: a fixed bottom bar with ← · the button · → |
 | `/chi-sono/` | `profilo.ritratto` (4:5 crop allowed here only: it is a photo, not a painting) with an ocra brushstroke and the note "nello studio"; without a portrait the first hero painting, uncropped, captioned «titolo», anno. Name, motto (last word in rosso), bio (`profilo.bio`, plain text), "Vedi le opere" and "Scrivimi →". Under it, as a block of its own: the exhibition «noi, DONNA.» (2023) with its film (5.6) |
 | `/contatti/` | contact form (5.4) |
 | `/contatti/grazie/` | the form's success page for visitors without JS (5.4); `noindex`, not in the sitemap |
@@ -327,7 +376,7 @@ commit). Both directions are covered by tests (browser crypto ⇄ node:crypto).
 ### 7.3 Reading data
 Always from the GitHub API (never from the deployed site, which can be minutes behind):
 `GET /repos/{o}/{r}/git/ref/heads/{branch}` → commit → `GET …/git/trees/{treeSha}?recursive=1`,
-then each `opera.json` / `profilo.json` via `GET …/git/blobs/{sha}` (cache blobs by sha — they are
+then each `opera.json` / `profilo.json` / `collezioni.json` via `GET …/git/blobs/{sha}` (cache blobs by sha — they are
 immutable). Images: thumbnail from `<base>/admin/anteprime.json` when present for that exact path,
 else `https://raw.githubusercontent.com/{o}/{r}/{commitSha}/src/content/opere/<slug>/<file>`
 (public repo, no auth needed).
@@ -338,7 +387,8 @@ with `base_tree` = current head tree (deleted paths: entry with `sha: null`) →
 head) → `PATCH …/git/refs/heads/{branch}` with `force: false`. If the ref moved (422/409), re-read head
 and retry up to 3 times (rebuild the tree on the new head). Commit messages (Italian):
 `opera: aggiunta «Titolo»`, `opera: modificata «Titolo»`, `opera: eliminata «Titolo»`,
-`opere: nuovo ordine`, `profilo: aggiornato`. Validate everything against section 4 BEFORE committing
+`opere: nuovo ordine`, `profilo: aggiornato`, `collezione: aggiunta «Nome»`, `collezione: modificata «Nome»`,
+`collezione: eliminata «Nome»`, `collezioni: nuovo ordine`. Validate everything against section 4 BEFORE committing
 (a bad file would break the build).
 
 Saving twice must never do harm:
@@ -350,7 +400,9 @@ Saving twice must never do harm:
   attempt that reached GitHub unnoticed) saves into that folder instead of creating `<slug>-2`.
 - An edit (work or profile) carries the `aggiornataIl` / `aggiornatoIl` the form was opened with; if
   the file changed since, the save stops with "… è stata cambiata dopo che l’hai aperta…" instead of
-  overwriting it — unless the file already holds exactly this edit (then nothing is written).
+  overwriting it — unless the file already holds exactly this edit (then nothing is written). A
+  collection's edit carries the entry as the form was opened (name, period, text, «In home»): the same
+  rule, compared on that entry, so a new order or another collection's change is not a conflict.
 - «Riprova» reuses the photo blobs already uploaded in this session.
 
 ### 7.5 Screens
@@ -363,7 +415,8 @@ Saving twice must never do harm:
    ↑/↓ buttons (★ beside the 3 works of the home composition — `heroSlots`' picked set, the fill
    included — and a crossed eye beside hidden ones) and one "Salva l’ordine"
    (renumbers `ordine` 10, 20, 30… for all works, one commit); its "Annulla" asks first when a work was
-   moved. Big "+ Nuova opera" button. Links "Profilo" and "Esci", reload button (turns while reading).
+   moved. Big "+ Nuova opera" button. Links "Profilo", "Collezioni" and "Esci", reload button (turns while
+   reading). The problems of `collezioni.json` (unreadable, invalid) are listed with the works' ones.
 3. **Nuova / Modifica opera** — Foto (1–8): "Scatta foto" (`capture="environment"`) and "Dalla galleria"
    (multiple); each photo is resized in the browser (≤ 2400 px, JPEG 0.88, orientation applied, EXIF/GPS
    dropped by re-encoding); "Fai copertina" button to make one the first (the first shows "★ Copertina");
@@ -374,7 +427,10 @@ Saving twice must never do harm:
    «Senza titolo n. N» keeps its name; the file always has a title, §4.1),
    Anno (default current year; hint: the year it was painted, not uploaded), Larghezza cm, Altezza cm,
    Tecnica (datalist from existing values),
-   Collezione (datalist from existing values; empty = a work outside any series), Testo (textarea that grows with its text; a character
+   Collezione (a `<select>`: «Nessuna» = `""`, then the collections of screen 5 in their order, then the
+   work's own value when it is none of them; a different spelling of a collection's name (same slug, 4.4)
+   shows that collection selected, and «Salva» writes its `nome`, even without another change; hint
+   «Le collezioni si creano e si cambiano in «Collezioni».»), Testo (textarea that grows with its text; a character
    counter only near the limit), "Colore della pennellata" (radio buttons drawn as large
    swatches with their names: Automatico (default, `null`) · Ocra · Rosso · Terracotta · Ottanio · Blu),
    "In evidenza in home" toggle (hint: the first 3 make the home composition),
@@ -393,6 +449,31 @@ Saving twice must never do harm:
 4. **Profilo** — motto, bio (textarea that grows), portrait photo (add/replace/remove, removing after a
    confirmation sheet; the preview is cut 4:5 like the site). Save = one commit. Unsaved changes are
    kept like those of a work.
+5. **Collezioni** (`#/collezioni`, `public/admin/js/screens/collezioni.js`) — a hint (what a collection is;
+   this order is the site's order), then one row per collection of `load().collezioni.list` (4.4: the
+   file's entries, then the implicit ones): the cover of its first published work, the name, the period
+   (its own, else the years of its published works, like the site) · «N opere» (· «N nascoste»), badges
+   «In home» and «Non si vede sul sito» (no published work); an implicit one is drawn dashed with «Non
+   ancora sistemata: toccala per darle un testo.». "Cambia l’ordine" mode as in screen 2 (↑/↓, one
+   "Salva l’ordine" = one commit of `collezioni.json`, `reorderCollezioni`; implicit ones listed become
+   entries, collections matched by slug; "Annulla" and the back arrow ask when something moved). Big "+ Nuova collezione".
+6. **Nuova / Modifica collezione** (`#/collezione-nuova`, `#/collezione/<slug>` with `<slug>` =
+   `slugify(nome)`, the same as the site's anchor `serie-<slug>`) — "Vedi sul sito" (→
+   `<site base>/opere/#serie-<slug>`, only with a published work), Nome (required; a name whose slug
+   another collection has is refused), Periodo (optional; hint «Per esempio 2023, oppure 2022–2024. Se lo
+   lasci vuoto, il sito mostra gli anni dei suoi quadri.»), Testo (optional, grows, counter near 2000),
+   switch «In home», its works as small tiles (read only; a tap opens the work, asking first when the form
+   has changes). A new name shows «Il nome cambia anche nei suoi N quadri.». An implicit collection shows
+   a notice and is saved even unchanged (that adds it to the file); any other unchanged save says
+   "Nessuna modifica da salvare". "Elimina collezione" after a confirmation sheet («I quadri restano sul
+   sito, senza collezione.»). No draft is kept on the phone: the back arrow asks "Uscire senza salvare?".
+   "Salva" → "Pubblico…" → success screen «Fatto! La collezione «X» è salvata.» (no published work: it says
+   that it shows on the site once it has a visible work; delete: «… è stata eliminata. I suoi quadri
+   restano sul sito, senza collezione.»), main button "Torna alle collezioni", also "Torna alle opere".
+   A rename or a delete rewrites the collection's works (new `aggiornataIl`): this phone's unsaved changes
+   to those works (screen 3) move to the new version instead of being dropped as out of date, and their
+   «Collezione» follows the new name (`""` after a delete) unless they had chosen another collection;
+   the unsaved new work follows the new name the same way.
 
 #### 7.5a «Raddrizza» (perspective straightening of a new photo)
 For a canvas photographed a little from the side or with wall around it. Only her own pixels are moved
@@ -422,7 +503,8 @@ portrait); never opened automatically.
   the photo's unchanged file-name id. A save repeated after the picture changed writes the new picture
   into the same folder under the same name.
 
-"Vedi sul sito" = `<site base>/opere/<slug>/` where site base = the admin URL without `admin/…`. After a
+"Vedi sul sito" = `<site base>/opere/<slug>/` (a collection: `<site base>/opere/#serie-<slug>`) where site
+base = the admin URL without `admin/…`. After a
 save from this device the button stays disabled ("Vedi sul sito (tra circa 2 minuti)") until the publish
 status is "Online ✓" (about 3 minutes when Actions cannot be read), and the URL gets `?v=<commit>` so the
 browser does not show its cached copy. Right after a save the admin shows the saved data at once (it
