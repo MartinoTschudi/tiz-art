@@ -15,6 +15,8 @@ import { fileURLToPath } from 'node:url';
 
 const OPERE_DIR = 'src/content/opere';
 const PROFILO_DIR = 'src/content/profilo';
+const COLLEZIONI_DIR = 'src/content/collezioni';
+const COLLEZIONI_FILE = 'collezioni.json';
 const SITO_FILE = 'src/data/sito.json';
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -30,6 +32,7 @@ const SITE_PATH_RE = /^\/(?:(?!\.\.?\/)[A-Za-z0-9._~%-]+\/)*$/;
 const WEB3FORMS_KEY_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Colours of the brushstroke behind a painting (CONTRACTS.md 4.1); null = automatic.
 const COLORI = ['ocra', 'rosso', 'terracotta', 'ottanio', 'blu'];
+const MAX_COLLEZIONI = 50;
 
 // Pages of the new site (CONTRACTS.md 5.1). An old WordPress path must never replace one of them.
 const FIXED_PAGES = ['/', '/opere/', '/chi-sono/', '/contatti/', '/contatti/grazie/'];
@@ -134,6 +137,15 @@ function redirects(value) {
 }
 
 /**
+ * A list of at most `max` objects, each checked against `schema` (reported as "name[i].field").
+ */
+const listOf = (schema, { max }) =>
+  Object.assign(
+    (value) => (Array.isArray(value) && value.length <= max ? null : `must be a list of at most ${max} entries`),
+    { items: schema },
+  );
+
+/**
  * A field that files written before it existed do not have: a missing key is a warning with this
  * explanation (the site reads it as its default), never an error. A present key must pass `rule`.
  */
@@ -162,6 +174,19 @@ const PROFILO_FIELDS = {
   motto: text({ max: 160 }),
   bio: text({ max: 8000 }),
   ritratto: (value) => (value === null ? null : imageRef(value)),
+  aggiornatoIl: isoDate,
+};
+
+// CONTRACTS.md 4.4. `nome` is the link to the works (their "collezione"); its slug must be unique.
+const COLLEZIONE_FIELDS = {
+  nome: text({ max: 120, required: true, trimmed: true }),
+  periodo: text({ max: 40, trimmed: true }),
+  testo: text({ max: 2000 }),
+  inHome: boolean,
+};
+
+const COLLEZIONI_FIELDS = {
+  collezioni: listOf(COLLEZIONE_FIELDS, { max: MAX_COLLEZIONI }),
   aggiornatoIl: isoDate,
 };
 
@@ -203,6 +228,10 @@ function checkFields(value, schema, fail, warn, prefix = '') {
         const got = value[key] !== null && typeof value[key] === 'object' ? '' : ` (found ${show(value[key])})`;
         fail(`"${name}" ${problem}${got}`);
         valid = false;
+      } else if (rule.items) {
+        value[key].forEach((item, index) => {
+          valid = checkFields(item, rule.items, fail, warn, `${name}[${index}].`) && valid;
+        });
       }
     }
   }
@@ -221,8 +250,42 @@ function checkFields(value, schema, fail, warn, prefix = '') {
  * the missing-field warning, not a second one about its format.
  */
 function canonicalJson(data, schema) {
-  const ordered = Object.fromEntries(Object.keys(schema).map((key) => [key, data[key]]));
-  return `${JSON.stringify(ordered, null, 2)}\n`;
+  return `${JSON.stringify(inSchemaOrder(data, schema), null, 2)}\n`;
+}
+
+/** `data` with its keys in schema order; so are the entries of a `listOf` field. */
+function inSchemaOrder(data, schema) {
+  return Object.fromEntries(
+    Object.entries(schema).map(([key, rule]) => {
+      const value = data[key];
+      return [key, rule.items && Array.isArray(value) ? value.map((item) => inSchemaOrder(item, rule.items)) : value];
+    }),
+  );
+}
+
+// ── Slugs ──────────────────────────────────────────────────────────────────────────────────────
+
+// Letters that NFD does not split into "base letter + accent".
+const SPECIAL_LETTERS = { ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', đ: 'd', ł: 'l', þ: 'th', ð: 'd' };
+
+/**
+ * Name → slug, the admin's rule (public/admin/js/model.js slugify; scripts/test/content-check.test.mjs
+ * compares the two): "Gioventù" → "gioventu", "noi, DONNA." → "noi-donna"; at most 60 characters,
+ * cut at a hyphen; "opera" when nothing is left. A collection's slug is its address on the site
+ * (/opere/#serie-<slug>), so two collections must not share one.
+ */
+export function slugify(name) {
+  const slug = String(name ?? '')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[ßæœøđłþð]/g, (c) => SPECIAL_LETTERS[c])
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  if (slug.length <= SLUG_MAX) return slug || 'opera';
+  const cut = slug.slice(0, SLUG_MAX + 1);
+  const dash = cut.lastIndexOf('-');
+  return (dash > 0 ? cut.slice(0, dash) : slug.slice(0, SLUG_MAX)).replace(/-+$/, '') || 'opera';
 }
 
 // ── Image headers ──────────────────────────────────────────────────────────────────────────────
@@ -389,7 +452,10 @@ function checkImage(ctx, folder, name, files) {
 
 // ── Content parts ──────────────────────────────────────────────────────────────────────────────
 
-/** Validates every artwork folder. Returns slug → published (true/false) for the redirect check. */
+/**
+ * Validates every artwork folder. Returns slug → its opera.json data (null when unreadable), for the
+ * redirect check (published?) and the collections (collezione).
+ */
 function checkOpere(ctx) {
   const works = new Map();
   const entries = listFolder(ctx, OPERE_DIR);
@@ -412,7 +478,7 @@ function checkOpere(ctx) {
         `folder name is not a valid slug: lower-case letters and digits, single hyphens in between, at most ${SLUG_MAX} characters`,
       );
     }
-    works.set(entry.name, checkOpera(ctx, folder)?.pubblicata === true);
+    works.set(entry.name, checkOpera(ctx, folder));
   }
   return works;
 }
@@ -466,7 +532,87 @@ function checkProfilo(ctx) {
   }
 }
 
-/** The fixed site settings. `works` = slug → published, to check where the redirects lead. */
+/**
+ * The collections file (optional: without it there are no collections). A work belongs to a
+ * collection when its "collezione" has the slug of the collection's "nome" (CONTRACTS.md 4.4). Only
+ * warnings about the works, never errors (a hand edit must never stop the deploy): a "collezione"
+ * whose slug matches no entry (the site shows it as a collection without period and text, after the
+ * defined ones), and one that is a different spelling of a defined name (it belongs to that
+ * collection; the admin writes the entry's name the next time the work is saved).
+ * `works` = slug → opera.json data.
+ */
+function checkCollezioni(ctx, works) {
+  const rel = `${COLLEZIONI_DIR}/${COLLEZIONI_FILE}`;
+  const entries = listFolder(ctx, COLLEZIONI_DIR);
+  const names = new Map(); // slug → nome of the defined collections
+  if (entries) {
+    for (const entry of entries) {
+      if (entry.name !== COLLEZIONI_FILE) {
+        ctx.warn(`${COLLEZIONI_DIR}/${entry.name}`, `is not used: the collections folder holds only ${COLLEZIONI_FILE}`);
+      }
+    }
+  }
+  const present = Boolean(entries && fileNames(entries).has(COLLEZIONI_FILE));
+  if (present) {
+    const { data, valid } = readJsonFile(ctx, rel, COLLEZIONI_FIELDS, { canonical: true });
+    if (!valid) return; // an error already: no further hints about the works
+    const slugs = new Map();
+    data.collezioni.forEach(({ nome }, index) => {
+      const slug = slugify(nome);
+      if (slugs.has(slug)) {
+        ctx.error(
+          rel,
+          `"collezioni[${index}].nome" ${show(nome)} has the same address (#serie-${slug}) as ${show(slugs.get(slug))}: ` +
+            'names must differ in more than capitals, accents or punctuation',
+        );
+      } else {
+        slugs.set(slug, nome);
+        names.set(slug, nome);
+      }
+    });
+  }
+  // Works in display order (ordine ascending, newest first on ties), like the site groups them.
+  const ordered = [...works]
+    .filter(([, data]) => isPlainObject(data) && typeof data.collezione === 'string' && data.collezione.trim() !== '')
+    .sort(([, a], [, b]) => (a.ordine !== b.ordine ? a.ordine - b.ordine : String(b.creataIl).localeCompare(String(a.creataIl))));
+  const implicit = new Map(); // slug of the name → { nome: first spelling met, works }
+  const respelled = new Map(); // `collezione` as written → its works (a defined name spelt differently)
+  for (const [slug, data] of ordered) {
+    const nome = data.collezione.trim();
+    const key = slugify(nome);
+    if (names.has(key)) {
+      if (names.get(key) !== data.collezione) {
+        if (!respelled.has(data.collezione)) respelled.set(data.collezione, []);
+        respelled.get(data.collezione).push(slug);
+      }
+      continue;
+    }
+    if (!implicit.has(key)) implicit.set(key, { nome, works: [] });
+    implicit.get(key).works.push(slug);
+  }
+  const artworks = (slugs) => {
+    const listed = slugs.length > 3 ? `${slugs.slice(0, 3).join(', ')}, …` : slugs.join(', ');
+    return slugs.length === 1 ? `the artwork "${slugs[0]}"` : `${slugs.length} artworks (${listed})`;
+  };
+  for (const [written, slugs] of respelled) {
+    const nome = names.get(slugify(written.trim()));
+    ctx.warn(
+      rel,
+      `collezione ${show(written)} of ${artworks(slugs)} is a different spelling of the collection ${show(nome)}: ` +
+        'the site and the admin treat it as that collection; the admin writes its name the next time the artwork is saved',
+    );
+  }
+  for (const { nome, works: slugs } of implicit.values()) {
+    ctx.warn(
+      rel,
+      `collezione ${show(nome)} of ${artworks(slugs)} is not in ${present ? 'this file' : 'this file (missing)'}: ` +
+        'the site shows it without period and text, ' +
+        'after the other collections; add it in the admin («Collezioni»)',
+    );
+  }
+}
+
+/** The fixed site settings. `works` = slug → opera.json data, to check where the redirects lead. */
 function checkSito(ctx, works) {
   const { data, valid } = readJsonFile(ctx, SITO_FILE, SITO_FIELDS, { canonical: false });
   if (!valid) return;
@@ -482,7 +628,7 @@ function checkSito(ctx, works) {
   // A warning, not an error: deleting or hiding an artwork in the admin must never block publishing.
   for (const [from, to] of Object.entries(data.redirectVecchioSito)) {
     const slug = /^\/opere\/([^/]+)\/$/.exec(to)?.[1];
-    if (!FIXED_PAGES.includes(to) && !(slug && works.get(slug) === true)) {
+    if (!FIXED_PAGES.includes(to) && !(slug && works.get(slug)?.pubblicata === true)) {
       ctx.warn(
         SITO_FILE,
         slug
@@ -511,8 +657,9 @@ export function checkContent(root) {
   };
   const works = checkOpere(ctx);
   checkProfilo(ctx);
+  checkCollezioni(ctx, works);
   checkSito(ctx, works);
-  const published = [...works.values()].filter(Boolean).length;
+  const published = [...works.values()].filter((data) => data?.pubblicata === true).length;
   return { errors, warnings, works: works.size, published };
 }
 

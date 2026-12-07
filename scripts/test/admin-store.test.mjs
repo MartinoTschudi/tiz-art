@@ -9,10 +9,13 @@ import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { createMockGitHub, readFilesFrom } from '../dev/mock-github.mjs';
-import { Store, runState, withSaved, withOrder, CHANGED_MEANWHILE_OPERA, CHANGED_MEANWHILE_PROFILO } from '../../public/admin/js/store.js';
+import {
+  Store, runState, withSaved, withOrder, withCollezioni, CHANGED_MEANWHILE_OPERA, CHANGED_MEANWHILE_PROFILO, CHANGED_MEANWHILE_COLLEZIONE,
+} from '../../public/admin/js/store.js';
 import { resolveEnv } from '../../public/admin/js/env.js';
 import {
   validateOpera, validateProfilo, serializeOpera, compareOpere, parseOperaForm, IMAGE_FILE_RE, OPERA_KEYS,
+  validateCollezioni, serializeCollezioni, parseCollezioneForm, collezioneSlug, inCollezione,
 } from '../../public/admin/js/model.js';
 import { createDraft } from '../../public/admin/js/screens/form.js';
 
@@ -29,6 +32,8 @@ const SEED_OPERE = Object.entries(SEED)
   .map(([p, bytes]) => ({ slug: p.slice(OPERE.length + 1, -'/opera.json'.length), data: JSON.parse(decoder.decode(bytes)) }))
   .sort(compareOpere);
 const SEED_PROFILO = JSON.parse(decoder.decode(SEED['src/content/profilo/profilo.json']));
+const COLLEZIONI = 'src/content/collezioni/collezioni.json';
+const SEED_COLLEZIONI = JSON.parse(decoder.decode(SEED[COLLEZIONI]));
 const seedWork = (slug) => SEED_OPERE.find((o) => o.slug === slug);
 // The fixture's work saved by an older admin, before `colore` existed (see fixtures/README.md).
 const LEGACY = 'guardami';
@@ -110,7 +115,7 @@ describe('Store: reading', () => {
     await store.load();
     await store.load();
     const blobReads = mock.requests().filter((r) => r.includes('/git/blobs/'));
-    assert.equal(blobReads.length, SEED_OPERE.length + 1, 'every opera.json + profilo.json, only the first time');
+    assert.equal(blobReads.length, SEED_OPERE.length + 2, 'every opera.json + profilo.json + collezioni.json, only the first time');
     assert.ok(mock.requests().some((r) => r.includes('/git/trees/') && r.endsWith('?recursive=1')));
   });
 
@@ -542,6 +547,416 @@ describe('Store: saving twice never does harm', () => {
     assert.match(again.profilo.ritratto, /^\.\/ritratto-[a-z0-9]{6}\.jpg$/);
     assert.deepEqual([...mock.files().keys()].filter((p) => p.startsWith('src/content/profilo/')).sort(),
       ['src/content/profilo/profilo.json', `src/content/profilo/${again.profilo.ritratto.slice(2)}`].sort());
+  });
+});
+
+/** collezioni.json at head, checked against section 4.4 (valid, in the admin's format). */
+function assertValidCollezioni() {
+  const text = mock.read(COLLEZIONI);
+  assert.ok(text, 'collezioni.json exists');
+  const data = JSON.parse(text);
+  assert.deepEqual(validateCollezioni(data), []);
+  assert.equal(text, serializeCollezioni(data), 'key order, indentation, trailing newline');
+  return data;
+}
+
+const DONNA = 'noi, DONNA.';
+/** The fixture's works in a collection (by their stored name), in display order. */
+const seedMembers = (nome) => SEED_OPERE.filter((o) => o.data.collezione === nome).map((o) => o.slug);
+/** The form's fields for a collection entry, with changes. */
+const collezioneFields = (entry, over = {}) => parseCollezioneForm({ ...entry, ...over }).fields;
+/** Paths whose blob changed since `before` (a copy of mock.files()). */
+const changedPaths = (before) => [...mock.files()].filter(([p, sha]) => before.get(p) !== sha).map(([p]) => p).sort();
+
+describe('Store: collections', () => {
+  test('the fixture has the three kinds of collection these tests use', () => {
+    assert.deepEqual(SEED_COLLEZIONI.collezioni.map((c) => c.nome), [DONNA, 'Paesaggi']);
+    assert.ok(seedMembers(DONNA).length >= 2 && seedMembers(DONNA).includes(LEGACY));
+    assert.deepEqual(seedMembers('Paesaggi'), []);
+    assert.deepEqual(seedMembers('Ritratti'), ['estasi']);
+  });
+
+  test('load: the file’s collections in order, then the implicit ones (names found only in the works)', async () => {
+    const { collezioni } = await store.load();
+    assert.deepEqual(collezioni, {
+      list: [...SEED_COLLEZIONI.collezioni, { nome: 'Ritratti', periodo: '', testo: '', inHome: false, implicit: true }],
+      aggiornatoIl: SEED_COLLEZIONI.aggiornatoIl,
+      problems: [],
+    });
+  });
+
+  test('load: no file → only implicit collections; a broken file is reported, it never blocks the list', async () => {
+    const { [COLLEZIONI]: _, ...withoutFile } = SEED;
+    mock = createMockGitHub({ files: withoutFile });
+    store = makeStore();
+    const missing = await store.load();
+    assert.deepEqual(missing.collezioni.list.map((c) => [c.nome, Boolean(c.implicit)]), [[DONNA, true], ['Ritratti', true]], 'in display order');
+    assert.equal(missing.collezioni.aggiornatoIl, null);
+    assert.deepEqual(missing.collezioni.problems, []);
+
+    mock = createMockGitHub({ files: { ...SEED, [COLLEZIONI]: '{ "collezioni": [' } });
+    store = makeStore();
+    const broken = await store.load();
+    assert.equal(broken.collezioni.problems.length, 1);
+    assert.deepEqual(broken.collezioni.list.map((c) => c.nome), [DONNA, 'Ritratti']);
+    assert.equal(broken.opere.length, SEED_OPERE.length);
+    await assert.rejects(() => store.saveCollezione({ nome: null, fields: collezioneFields({ nome: 'Nuova' }) }), /non è leggibile/, 'never written over');
+
+    const invalid = { ...SEED_COLLEZIONI, collezioni: [{ ...SEED_COLLEZIONI.collezioni[0], anno: 2023 }] };
+    mock = createMockGitHub({ files: { ...SEED, [COLLEZIONI]: JSON.stringify(invalid) } });
+    store = makeStore();
+    const { collezioni } = await store.load();
+    assert.match(collezioni.problems[0], /sconosciuto «anno»/);
+    assert.deepEqual(collezioni.list[0], SEED_COLLEZIONI.collezioni[0], 'shown with the keys of the contract');
+  });
+
+  test('create: appended at the end, one commit, only collezioni.json; also when there was no file', async () => {
+    const before = new Map(mock.files());
+    const fields = collezioneFields({ nome: 'Notturni', periodo: '2024', testo: 'Di notte.', inHome: true });
+    const result = await store.saveCollezione({ nome: null, fields });
+    assert.equal(result.action, 'collezione');
+    assert.equal(result.created, true);
+    assert.equal(result.commitSha, mock.head());
+    assert.equal(mock.log()[0].message, 'collezione: aggiunta «Notturni»');
+    assert.deepEqual(changedPaths(before), [COLLEZIONI]);
+    const file = assertValidCollezioni();
+    assert.deepEqual(file.collezioni, [...SEED_COLLEZIONI.collezioni, fields]);
+    assert.equal(file.aggiornatoIl, NOW.toISOString());
+    assert.deepEqual(result.collezioni, file.collezioni);
+
+    const { [COLLEZIONI]: _, ...withoutFile } = SEED;
+    mock = createMockGitHub({ files: withoutFile });
+    store = makeStore();
+    await store.saveCollezione({ nome: null, fields });
+    assert.deepEqual(assertValidCollezioni().collezioni, [fields]);
+  });
+
+  test('a name with the slug of another collection is refused, nothing written', async () => {
+    const before = mock.log().length;
+    for (const nome of ['Noi donna', '«noi, DONNA»', 'PAESAGGI', 'ritratti!']) {
+      await assert.rejects(
+        () => store.saveCollezione({ nome: null, fields: collezioneFields({ nome }) }),
+        (err) => err.kind === 'store' && /C’è già una collezione «(noi, DONNA\.|Paesaggi|Ritratti)»/.test(err.message),
+        nome,
+      );
+    }
+    // renaming one collection to another’s name
+    const paesaggi = SEED_COLLEZIONI.collezioni[1];
+    await assert.rejects(() => store.saveCollezione({ nome: 'Paesaggi', fields: collezioneFields(paesaggi, { nome: 'Noi, donna' }), base: paesaggi }), /C’è già/);
+    assert.equal(mock.log().length, before);
+    // the exact name of an implicit collection defines it (its works already carry the name)
+    const ritratti = await store.saveCollezione({ nome: null, fields: collezioneFields({ nome: 'Ritratti', periodo: '2024' }) });
+    assert.equal(ritratti.created, true);
+    assert.deepEqual(assertValidCollezioni().collezioni.map((c) => c.nome), [DONNA, 'Paesaggi', 'Ritratti']);
+  });
+
+  test('rename: the same commit rewrites every work of the collection; position and other works unchanged', async () => {
+    const { collezioni } = await store.load();
+    const base = collezioni.list[0];
+    const before = new Map(mock.files());
+    const commits = mock.log().length;
+    const result = await store.saveCollezione({ nome: DONNA, fields: collezioneFields(base, { nome: 'Noi, donne', testo: 'Nuovo testo.' }), base });
+    assert.equal(mock.log().length, commits + 1);
+    assert.equal(mock.log()[0].message, 'collezione: modificata «Noi, donne»');
+    assert.equal(result.created, false);
+    assert.equal(result.previousNome, DONNA);
+    const members = seedMembers(DONNA);
+    assert.deepEqual(changedPaths(before), [COLLEZIONI, ...members.map((s) => `${OPERE}/${s}/opera.json`)].sort());
+    assert.deepEqual(assertValidCollezioni().collezioni.map((c) => c.nome), ['Noi, donne', 'Paesaggi'], 'same place in the list');
+    for (const slug of members) {
+      const data = assertValidFolder(slug);
+      assert.equal(data.collezione, 'Noi, donne');
+      assert.equal(data.aggiornataIl, NOW.toISOString());
+      const { colore: _c, ...seed } = seedWork(slug).data;
+      const { colore: _d, ...now } = data;
+      assert.deepEqual({ ...now, collezione: '', aggiornataIl: '' }, { ...seed, collezione: '', aggiornataIl: '' }, `${slug}: nothing else changes`);
+    }
+    assert.equal(assertValidFolder(LEGACY).colore, null, 'the work without «colore» is written in the current format');
+    assert.deepEqual(result.opere.map((o) => o.slug).sort(), [...members].sort());
+    assert.equal(JSON.parse(mock.read(`${OPERE}/estasi/opera.json`)).collezione, 'Ritratti');
+  });
+
+  test('an edit without a rename writes only the file; saving it unchanged writes nothing', async () => {
+    const base = SEED_COLLEZIONI.collezioni[0];
+    const before = new Map(mock.files());
+    await store.saveCollezione({ nome: DONNA, fields: collezioneFields(base, { periodo: '2022–2023', inHome: false }), base });
+    assert.deepEqual(changedPaths(before), [COLLEZIONI]);
+    assert.deepEqual(assertValidCollezioni().collezioni[0], { ...base, periodo: '2022–2023', inHome: false });
+    const commits = mock.log().length;
+    const again = await store.saveCollezione({ nome: DONNA, fields: collezioneFields(base, { periodo: '2022–2023', inHome: false }), base: { ...base, periodo: '2022–2023', inHome: false } });
+    assert.equal(mock.log().length, commits, 'nothing to write');
+    assert.equal(again.collezione.periodo, '2022–2023');
+  });
+
+  test('an edit opened before another save of the same collection stops instead of undoing it', async () => {
+    const base = SEED_COLLEZIONI.collezioni[0];
+    await makeStore().saveCollezione({ nome: DONNA, fields: collezioneFields(base, { testo: 'Da un altro telefono.' }), base });
+    const commits = mock.log().length;
+    await assert.rejects(
+      () => store.saveCollezione({ nome: DONNA, fields: collezioneFields(base, { periodo: '2024' }), base }),
+      (err) => err.kind === 'store' && err.message === CHANGED_MEANWHILE_COLLEZIONE,
+    );
+    assert.equal(mock.log().length, commits, 'nothing written');
+    assert.equal(assertValidCollezioni().collezioni[0].testo, 'Da un altro telefono.');
+    // renamed on another device meanwhile: the old name is gone
+    await makeStore().saveCollezione({ nome: 'Paesaggi', fields: collezioneFields(SEED_COLLEZIONI.collezioni[1], { nome: 'Montagne' }), base: SEED_COLLEZIONI.collezioni[1] });
+    await assert.rejects(() => store.saveCollezione({ nome: 'Paesaggi', fields: collezioneFields(SEED_COLLEZIONI.collezioni[1], { periodo: '2020' }), base: SEED_COLLEZIONI.collezioni[1] }), /non esiste più/);
+  });
+
+  test('a new order of the works saved meanwhile is not a conflict', async () => {
+    const base = SEED_COLLEZIONI.collezioni[0];
+    await makeStore().reorder(SEED_OPERE.map((o) => o.slug).reverse());
+    await makeStore().reorderCollezioni(['Paesaggi', DONNA]);
+    await store.saveCollezione({ nome: DONNA, fields: collezioneFields(base, { nome: 'Donne' }), base });
+    assert.deepEqual(assertValidCollezioni().collezioni.map((c) => c.nome), ['Paesaggi', 'Donne']);
+  });
+
+  test('an implicit collection saved becomes an entry at the end; renaming it rewrites its works', async () => {
+    const { collezioni } = await store.load();
+    const base = collezioni.list.find((c) => c.implicit);
+    assert.equal(base.nome, 'Ritratti');
+    const before = new Map(mock.files());
+    const result = await store.saveCollezione({ nome: 'Ritratti', fields: collezioneFields(base, { periodo: '2023', testo: 'Volti.' }), base });
+    assert.equal(result.created, true);
+    assert.equal(mock.log()[0].message, 'collezione: aggiunta «Ritratti»');
+    assert.deepEqual(changedPaths(before), [COLLEZIONI], 'its work already carries the name');
+    assert.deepEqual(assertValidCollezioni().collezioni.at(-1), { nome: 'Ritratti', periodo: '2023', testo: 'Volti.', inHome: false });
+
+    mock = createMockGitHub({ files: SEED });
+    store = makeStore();
+    await store.saveCollezione({ nome: 'Ritratti', fields: collezioneFields(base, { nome: 'Volti' }), base });
+    assert.equal(assertValidFolder('estasi').collezione, 'Volti');
+    assert.deepEqual(assertValidCollezioni().collezioni.map((c) => c.nome), [DONNA, 'Paesaggi', 'Volti']);
+  });
+
+  test('invalid data never reaches GitHub', async () => {
+    const before = mock.log().length;
+    const base = SEED_COLLEZIONI.collezioni[1];
+    await assert.rejects(() => store.saveCollezione({ nome: null, fields: { nome: 'Lungo', periodo: 'p'.repeat(41), testo: '', inHome: false } }), /Non posso salvare/);
+    await assert.rejects(() => store.saveCollezione({ nome: 'Paesaggi', fields: { ...base, nome: ' Paesaggi' }, base }), /Non posso salvare/);
+    await assert.rejects(() => store.saveCollezione({ nome: 'Non esiste', fields: collezioneFields({ nome: 'Non esiste' }), base: null }), /non esiste più/);
+    assert.equal(mock.log().length, before, 'no commit');
+  });
+
+  test('delete: the entry goes and its works stay, without a collection, in one commit; again → nothing', async () => {
+    const before = new Map(mock.files());
+    const commits = mock.log().length;
+    const result = await store.deleteCollezione(DONNA);
+    assert.equal(mock.log().length, commits + 1);
+    assert.equal(mock.log()[0].message, 'collezione: eliminata «noi, DONNA.»');
+    const members = seedMembers(DONNA);
+    assert.deepEqual(changedPaths(before), [COLLEZIONI, ...members.map((s) => `${OPERE}/${s}/opera.json`)].sort());
+    assert.deepEqual(assertValidCollezioni().collezioni.map((c) => c.nome), ['Paesaggi']);
+    for (const slug of members) {
+      const data = assertValidFolder(slug);
+      assert.equal(data.collezione, '');
+      assert.equal(data.pubblicata, seedWork(slug).data.pubblicata, `${slug} stays on the site`);
+    }
+    assert.equal(result.skipped, false);
+    assert.equal((await store.deleteCollezione(DONNA)).skipped, true);
+    assert.equal(mock.log().length, commits + 1);
+  });
+
+  test('delete an implicit collection: only its works change', async () => {
+    const before = new Map(mock.files());
+    await store.deleteCollezione('Ritratti');
+    assert.deepEqual(changedPaths(before), [`${OPERE}/estasi/opera.json`]);
+    assert.equal(assertValidFolder('estasi').collezione, '');
+    assert.equal(mock.log()[0].message, 'collezione: eliminata «Ritratti»');
+  });
+
+  test('reorder: only collezioni.json, implicit ones listed become entries, added meanwhile → at the end', async () => {
+    const before = new Map(mock.files());
+    const result = await store.reorderCollezioni(['Ritratti', 'Paesaggi', DONNA]);
+    assert.equal(mock.log()[0].message, 'collezioni: nuovo ordine');
+    assert.deepEqual(changedPaths(before), [COLLEZIONI]);
+    const file = assertValidCollezioni();
+    assert.deepEqual(file.collezioni.map((c) => c.nome), ['Ritratti', 'Paesaggi', DONNA]);
+    assert.deepEqual(file.collezioni[0], { nome: 'Ritratti', periodo: '', testo: '', inHome: false });
+    assert.deepEqual(result.collezioni, file.collezioni);
+    // same order again → no commit
+    const commits = mock.log().length;
+    assert.equal((await store.reorderCollezioni(['Ritratti', 'Paesaggi', DONNA])).skipped, true);
+    assert.equal(mock.log().length, commits);
+    // a collection created on another device after this screen was opened, and a name deleted meanwhile
+    await makeStore().saveCollezione({ nome: null, fields: collezioneFields({ nome: 'Notturni' }) });
+    await store.reorderCollezioni([DONNA, 'Sparita', 'Paesaggi', 'Ritratti']);
+    assert.deepEqual(assertValidCollezioni().collezioni.map((c) => c.nome), [DONNA, 'Paesaggi', 'Ritratti', 'Notturni']);
+  });
+
+  test('withSaved / withCollezioni: the loaded data shows each collection action at once, as the next load will', async () => {
+    const view = (d) => ({ opere: d.opere.map((o) => [o.slug, o.data]), collezioni: d.collezioni });
+    let data = await store.load();
+    const base = data.collezioni.list[0];
+    const steps = [
+      () => store.saveCollezione({ nome: null, fields: collezioneFields({ nome: 'Notturni', periodo: '2024' }) }),
+      () => store.saveCollezione({ nome: DONNA, fields: collezioneFields(base, { nome: 'Donne', inHome: false }), base }),
+      () => store.reorderCollezioni(['Ritratti', 'Notturni', 'Donne']),
+      () => store.deleteCollezione('Paesaggi'),
+      () => store.deleteCollezione('Ritratti'),
+      // a work moved to a collection that does not exist yet: a new implicit one
+      () => store.saveOpera({ slug: 'istinto', fields: fields({ titolo: 'Istinto', collezione: 'Fiori' }), photos: [{ file: '01.jpg' }] }),
+    ];
+    for (const step of steps) {
+      const result = await step();
+      data = withSaved(data, result);
+      assert.deepEqual(view(data), view(await store.load()), result.action);
+    }
+    assert.deepEqual(data.collezioni.list.map((c) => c.nome), ['Notturni', 'Donne', 'Fiori']);
+    // the form opened again right away carries the base of the version just saved: no false conflict
+    const donne = data.collezioni.list[1];
+    await store.saveCollezione({ nome: 'Donne', fields: collezioneFields(donne, { periodo: '2023' }), base: donne });
+    assert.equal(assertValidCollezioni().collezioni[1].periodo, '2023');
+    // withCollezioni is what withSaved hands collection results to
+    const loaded = await store.load();
+    const order = await store.reorderCollezioni(['Donne', 'Notturni']);
+    assert.deepEqual(view(withCollezioni(loaded, order)), view(await store.load()));
+    // and a new order of the works moves the implicit ones with them
+    const reordered = await store.reorder(loaded.opere.map((o) => o.slug).reverse());
+    assert.deepEqual(view(withOrder(await store.load(), reordered.ordini)), view(await store.load()));
+  });
+
+  test('a rename whose answer was lost: «Riprova» sees it done, nothing written twice', async () => {
+    const base = SEED_COLLEZIONI.collezioni[0];
+    store = makeStore(losingAnswers({ patches: 1, refReads: 2 }));
+    const change = { nome: DONNA, fields: collezioneFields(base, { nome: 'Donne' }), base };
+    await assert.rejects(() => store.saveCollezione(change), (err) => err.kind === 'network');
+    const commits = mock.log().length;
+    const again = await store.saveCollezione(change);
+    assert.equal(mock.log().length, commits, 'nothing written twice');
+    assert.equal(again.collezione.nome, 'Donne');
+    assert.deepEqual(again.opere.map((o) => o.slug).sort(), [...seedMembers(DONNA)].sort(), 'its works as they are now');
+    for (const slug of seedMembers(DONNA)) assert.equal(assertValidFolder(slug).collezione, 'Donne');
+    // the same for a new collection
+    const create = { nome: null, fields: collezioneFields({ nome: 'Notturni' }) };
+    store = makeStore(losingAnswers({ patches: 1, refReads: 2 }));
+    await assert.rejects(() => store.saveCollezione(create), (err) => err.kind === 'network');
+    const n = mock.log().length;
+    await store.saveCollezione(create);
+    assert.equal(mock.log().length, n);
+    assert.deepEqual(assertValidCollezioni().collezioni.map((c) => c.nome), ['Donne', 'Paesaggi', 'Notturni']);
+  });
+
+  test('the branch moved during a collection save → rebuilt on top, nothing lost', async () => {
+    mock.raceNextPatch(1);
+    const base = SEED_COLLEZIONI.collezioni[0];
+    await store.saveCollezione({ nome: DONNA, fields: collezioneFields(base, { nome: 'Donne' }), base });
+    assert.equal(mock.log()[0].message, 'collezione: modificata «Donne»');
+    assert.ok(mock.log().some((c) => c.message === 'commit esterno'));
+    for (const slug of seedMembers(DONNA)) assert.equal(assertValidFolder(slug).collezione, 'Donne');
+  });
+});
+
+/** The fixture with some works' `collezione` changed by hand (slug → name), as a mock seed. */
+function seedWithCollezioni(names, extra = {}) {
+  const files = { ...SEED, ...extra };
+  for (const [slug, collezione] of Object.entries(names)) {
+    files[`${OPERE}/${slug}/opera.json`] = `${JSON.stringify({ ...seedWork(slug).data, collezione }, null, 2)}\n`;
+  }
+  return files;
+}
+
+describe('Store: collections matched by slug (CONTRACTS.md 4.4)', () => {
+  // Two works of «noi, DONNA.» spelt differently by hand, «Ritratti» spelt twice.
+  const RESPELT = { [seedMembers(DONNA)[0]]: 'Noi,  donna', [seedMembers(DONNA)[1]]: 'noi DONNA!' };
+
+  test('load: a different spelling belongs to the defined collection; implicit ones are one per slug', async () => {
+    mock = createMockGitHub({ files: seedWithCollezioni({ ...RESPELT, istinto: 'RITRATTI' }) });
+    store = makeStore();
+    const { collezioni, opere } = await store.load();
+    // istinto (ordine 30) comes before estasi («Ritratti», 40): its spelling names the implicit one
+    assert.deepEqual(collezioni.list.map((c) => [c.nome, Boolean(c.implicit)]), [[DONNA, false], ['Paesaggi', false], ['RITRATTI', true]]);
+    const opened = collezioni.list.map((c) => collezioni.list.find((other) => collezioneSlug(other.nome) === collezioneSlug(c.nome)));
+    assert.deepEqual(opened, collezioni.list, 'every row opens its own collection');
+    assert.deepEqual(opere.filter((o) => inCollezione(o, DONNA)).map((o) => o.slug).sort(), seedMembers(DONNA).filter((s) => s !== 'istinto').sort());
+  });
+
+  test('rename: every spelling of the old name is rewritten, with its new aggiornataIl in `rewritten`', async () => {
+    mock = createMockGitHub({ files: seedWithCollezioni(RESPELT) });
+    store = makeStore();
+    const { collezioni } = await store.load();
+    const base = collezioni.list[0];
+    const result = await store.saveCollezione({ nome: DONNA, fields: collezioneFields(base, { nome: 'Donne' }), base });
+    const members = seedMembers(DONNA);
+    for (const slug of members) assert.equal(assertValidFolder(slug).collezione, 'Donne', slug);
+    assert.deepEqual(result.rewritten.map((r) => r.slug).sort(), [...members].sort());
+    for (const r of result.rewritten) {
+      assert.equal(r.from, seedWork(r.slug).data.aggiornataIl);
+      assert.equal(r.to, NOW.toISOString());
+    }
+    assert.deepEqual((await store.load()).collezioni.list.map((c) => c.nome), ['Donne', 'Paesaggi', 'Ritratti'], 'no look-alike left behind');
+  });
+
+  test('rename to another spelling of the same name (same slug): the works get the new spelling; «Riprova» sees it done', async () => {
+    mock = createMockGitHub({ files: seedWithCollezioni(RESPELT) });
+    const base = SEED_COLLEZIONI.collezioni[0];
+    store = makeStore(losingAnswers({ patches: 1, refReads: 2 }));
+    const change = { nome: DONNA, fields: collezioneFields(base, { nome: 'Noi, Donna' }), base };
+    await assert.rejects(() => store.saveCollezione(change), (err) => err.kind === 'network');
+    const commits = mock.log().length;
+    const again = await store.saveCollezione(change);
+    assert.equal(mock.log().length, commits, 'nothing written twice');
+    assert.deepEqual(again.rewritten, []);
+    assert.deepEqual(assertValidCollezioni().collezioni.map((c) => c.nome), ['Noi, Donna', 'Paesaggi']);
+    for (const slug of seedMembers(DONNA)) assert.equal(assertValidFolder(slug).collezione, 'Noi, Donna', slug);
+  });
+
+  test('delete: every spelling loses the collection', async () => {
+    mock = createMockGitHub({ files: seedWithCollezioni(RESPELT) });
+    store = makeStore();
+    const result = await store.deleteCollezione(DONNA);
+    for (const slug of seedMembers(DONNA)) assert.equal(assertValidFolder(slug).collezione, '', slug);
+    assert.deepEqual(result.rewritten.map((r) => r.slug).sort(), [...seedMembers(DONNA)].sort());
+    assert.ok(result.rewritten.every((r) => r.to === NOW.toISOString()));
+    assert.deepEqual((await store.load()).collezioni.list.map((c) => c.nome), ['Paesaggi', 'Ritratti']);
+  });
+
+  test('«Salva l’ordine» with look-alike names in the works: one entry per slug, the file stays valid', async () => {
+    mock = createMockGitHub({ files: seedWithCollezioni({ ...RESPELT, istinto: 'ritratti!' }) });
+    store = makeStore();
+    const { collezioni } = await store.load();
+    const names = collezioni.list.map((c) => c.nome).reverse();
+    assert.deepEqual(names, ['ritratti!', 'Paesaggi', DONNA], 'one «Ritratti», spelt as its first work (istinto)');
+    await store.reorderCollezioni(names);
+    assert.deepEqual(assertValidCollezioni().collezioni.map((c) => c.nome), ['ritratti!', 'Paesaggi', DONNA]);
+    // names spelt differently than the file's still find their entry
+    await store.reorderCollezioni(['NOI DONNA', 'Ritratti', 'paesaggi']);
+    assert.deepEqual(assertValidCollezioni().collezioni.map((c) => c.nome), [DONNA, 'ritratti!', 'Paesaggi']);
+  });
+
+  test('a work saved from the form with a name of inner spaces stays in its collection', async () => {
+    const slug = seedMembers(DONNA)[0];
+    mock = createMockGitHub({ files: seedWithCollezioni({ [slug]: 'noi,   DONNA.' }) });
+    store = makeStore();
+    const { opere, collezioni } = await store.load();
+    assert.deepEqual(collezioni.list.map((c) => c.nome), [DONNA, 'Paesaggi', 'Ritratti']);
+    const opera = opere.find((o) => o.slug === slug);
+    const save = unchangedSave(opera);
+    assert.equal(save.fields.collezione, 'noi, DONNA.', 'the form collapses the spaces');
+    await store.saveOpera({ ...save, fields: { ...save.fields, testo: 'Nuovo.' } });
+    assert.equal(assertValidFolder(slug).collezione, DONNA);
+  });
+
+  test('an entry missing «testo» or «periodo» (or with wrong values) opens, is reported, and saving it repairs it', async () => {
+    const broken = {
+      collezioni: [{ nome: DONNA, inHome: true }, { nome: 'Paesaggi', periodo: 2020, testo: null, inHome: 'sì' }],
+      aggiornatoIl: SEED_COLLEZIONI.aggiornatoIl,
+    };
+    mock = createMockGitHub({ files: { ...SEED, [COLLEZIONI]: `${JSON.stringify(broken, null, 2)}\n` } });
+    store = makeStore();
+    const { collezioni } = await store.load();
+    assert.equal(collezioni.problems.length, 1);
+    assert.match(collezioni.problems[0], /manca il campo «periodo»|«periodo»/);
+    assert.deepEqual(collezioni.list.slice(0, 2), [
+      { nome: DONNA, periodo: '', testo: '', inHome: true },
+      { nome: 'Paesaggi', periodo: '', testo: '', inHome: false },
+    ]);
+    const base = collezioni.list[0];
+    await store.saveCollezione({ nome: DONNA, fields: collezioneFields(base, { testo: 'Ora c’è.' }), base });
+    assert.deepEqual(assertValidCollezioni().collezioni, [
+      { nome: DONNA, periodo: '', testo: 'Ora c’è.', inHome: true },
+      { nome: 'Paesaggi', periodo: '', testo: '', inHome: false },
+    ]);
   });
 });
 

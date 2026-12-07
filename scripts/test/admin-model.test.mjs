@@ -244,6 +244,180 @@ describe('serialisation', () => {
     const profilo = readFileSync(`${FIXTURE}src/content/profilo/profilo.json`, 'utf8');
     assert.deepEqual(m.validateProfilo(JSON.parse(profilo)), []);
     assert.equal(m.serializeProfilo(JSON.parse(profilo)), profilo);
+    const collezioni = readFileSync(`${FIXTURE}${m.COLLEZIONI_DIR}/${m.COLLEZIONI_FILE}`, 'utf8');
+    assert.deepEqual(m.validateCollezioni(JSON.parse(collezioni)), []);
+    assert.equal(m.serializeCollezioni(JSON.parse(collezioni)), collezioni);
+  });
+});
+
+const collezioni = () => ({
+  collezioni: [
+    { nome: 'noi, DONNA.', periodo: '2023', testo: 'Sorellanza, coraggio.\n\nSecondo.', inHome: true },
+    { nome: 'Paesaggi', periodo: '', testo: '', inHome: false },
+  ],
+  aggiornatoIl: '2026-12-07T12:00:00.000Z',
+});
+
+describe('collections (section 4.4)', () => {
+  test('parseCollezioneForm: clean fields, or Italian errors per field', () => {
+    const ok = m.parseCollezioneForm({ nome: '  noi,  DONNA. ', periodo: ' 2022–2024 ', testo: ' Uno.\r\n\r\n\r\nDue. ', inHome: 1 });
+    assert.deepEqual(ok, { fields: { nome: 'noi, DONNA.', periodo: '2022–2024', testo: 'Uno.\n\nDue.', inHome: true }, errors: {} });
+    assert.deepEqual(m.parseCollezioneForm({ nome: 'Paesaggi' }).fields, { nome: 'Paesaggi', periodo: '', testo: '', inHome: false }, 'period and text are optional');
+    const bad = m.parseCollezioneForm({ nome: ' ', periodo: 'p'.repeat(41), testo: 't'.repeat(2001), inHome: false });
+    assert.equal(bad.fields, null);
+    assert.deepEqual(Object.keys(bad.errors).sort(), ['nome', 'periodo', 'testo']);
+    assert.match(bad.errors.nome, /nome della collezione/);
+    assert.match(m.parseCollezioneForm({ nome: 'x'.repeat(121) }).errors.nome, /120 caratteri/);
+    assert.deepEqual(m.parseCollezioneForm({ nome: 'n'.repeat(120), periodo: 'p'.repeat(40), testo: 't'.repeat(2000) }).errors, {}, 'the limits themselves');
+  });
+
+  test('parseCollezioneForm: a name whose slug another collection has is refused', () => {
+    const taken = ['noi, DONNA.', 'Paesaggi'];
+    for (const nome of ['noi, DONNA.', 'Noi donna', '«noi, DONNA»', 'PAESAGGI!']) {
+      assert.match(m.parseCollezioneForm({ nome }, { taken }).errors.nome, /già una collezione/, nome);
+    }
+    assert.deepEqual(m.parseCollezioneForm({ nome: 'Noi, DONNE' }, { taken }).errors, {});
+    assert.deepEqual(m.parseCollezioneForm({ nome: 'Noi donna' }, { taken: ['Paesaggi'] }).errors, {}, 'its own old name is not passed');
+  });
+
+  test('a valid file passes; empty list and empty optional values too', () => {
+    assert.deepEqual(m.validateCollezioni(collezioni()), []);
+    assert.deepEqual(m.validateCollezioni({ collezioni: [], aggiornatoIl: '2026-12-07T12:00:00.000Z' }), []);
+    const fifty = Array.from({ length: m.MAX_COLLEZIONI }, (_, i) => ({ nome: `${i} ${'n'.repeat(116)}`, periodo: 'p'.repeat(40), testo: 't'.repeat(2000), inHome: true }));
+    assert.ok(fifty[0].nome.length <= m.LIMITS.collezione);
+    assert.deepEqual(m.validateCollezioni({ ...collezioni(), collezioni: fifty }), []);
+  });
+
+  test('every rule is enforced, strict keys in the file and in each entry', () => {
+    const entry = (over) => ({ ...collezioni(), collezioni: [{ ...collezioni().collezioni[0], ...over }] });
+    const cases = {
+      nome: ['', '   ', ' noi', 'noi ', 'x'.repeat(121), null, 3],
+      periodo: ['p'.repeat(41), ' 2023', '2023 ', 2023, null],
+      testo: ['t'.repeat(2001), null],
+      inHome: ['true', 1, null, undefined],
+    };
+    for (const [key, values] of Object.entries(cases)) {
+      for (const v of values) assert.ok(m.validateCollezioni(entry({ [key]: v })).length > 0, `${key} = ${JSON.stringify(v)}`);
+    }
+    assert.match(m.validateCollezioni(entry({ anno: 2023 })).join(), /sconosciuto «anno»/);
+    assert.match(m.validateCollezioni({ ...collezioni(), extra: 1 }).join(), /sconosciuto «extra»/);
+    const { aggiornatoIl, ...noDate } = collezioni();
+    assert.match(m.validateCollezioni(noDate).join(), /manca il campo «aggiornatoIl»/);
+    assert.ok(m.validateCollezioni({ ...collezioni(), aggiornatoIl: '2026-12-07' }).length);
+    assert.ok(m.validateCollezioni({ ...collezioni(), collezioni: {} }).length);
+    assert.ok(m.validateCollezioni({ ...collezioni(), collezioni: ['noi, DONNA.'] }).length);
+    const many = Array.from({ length: m.MAX_COLLEZIONI + 1 }, (_, i) => ({ nome: `Serie ${i}`, periodo: '', testo: '', inHome: false }));
+    assert.match(m.validateCollezioni({ ...collezioni(), collezioni: many }).join(), /al massimo 50/);
+    for (const notObject of [null, [], 'x']) assert.ok(m.validateCollezioni(notObject).length);
+  });
+
+  test('two names with the same slug are refused (the slug is the address of the collection)', () => {
+    const file = collezioni();
+    file.collezioni[1].nome = 'Noi Donna';
+    const problems = m.validateCollezioni(file);
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /«Noi Donna».*stesso nome.*«noi, DONNA\.»/);
+  });
+
+  test('serialisation: key order in the file and in every entry, 2-space indent, trailing newline', () => {
+    const shuffled = { aggiornatoIl: collezioni().aggiornatoIl, collezioni: collezioni().collezioni.map((c) => Object.fromEntries(Object.entries({ ...c, implicit: true }).reverse())) };
+    const text = m.serializeCollezioni(shuffled);
+    assert.ok(text.endsWith('}\n') && !text.endsWith('\n\n'));
+    const parsed = JSON.parse(text);
+    assert.deepEqual(Object.keys(parsed), m.COLLEZIONI_KEYS);
+    for (const c of parsed.collezioni) assert.deepEqual(Object.keys(c), m.COLLEZIONE_KEYS, 'no implicit flag either');
+    assert.match(text, /^\{\n {2}"collezioni": \[\n {4}\{\n {6}"nome": "noi, DONNA\.",\n {6}"periodo": "2023",/);
+    assert.equal(m.serializeCollezioni({ collezioni: [], aggiornatoIl: 'x' }), '{\n  "collezioni": [],\n  "aggiornatoIl": "x"\n}\n');
+  });
+
+  test('slug, lookups, membership', () => {
+    const list = collezioni().collezioni;
+    assert.equal(m.collezioneSlug('noi, DONNA.'), 'noi-donna');
+    assert.equal(m.collezioneSlug('Gioventù e Libertà'), 'gioventu-e-liberta');
+    assert.equal(m.findCollezione(list, ' noi, DONNA. '), list[0], 'trimmed like a work’s collezione');
+    assert.equal(m.findCollezione(list, ''), null);
+    assert.equal(m.findCollezione(list, '   '), null);
+    assert.equal(m.findCollezione(list, 'Ritratti'), null);
+    assert.equal(m.findCollezioneBySlug(list, 'paesaggi'), list[1]);
+    assert.equal(m.findCollezioneBySlug(list, 'ritratti'), null);
+    assert.ok(m.inCollezione({ collezione: ' noi, DONNA.' }, 'noi, DONNA.'));
+    assert.ok(m.inCollezione({ data: { collezione: 'noi, DONNA.' } }, 'noi, DONNA.'), '{ data } items too');
+    assert.ok(!m.inCollezione({ collezione: '' }, ''));
+    assert.ok(!m.inCollezione({ collezione: '' }, 'opera'), 'an empty name is no collection (its slug would be «opera»)');
+    assert.ok(!m.inCollezione({ collezione: 'Paesaggi' }, 'noi, DONNA.'));
+    assert.ok(m.sameCollezione(list[1], { ...list[1], implicit: true }));
+    assert.ok(!m.sameCollezione(list[1], { ...list[1], inHome: true }));
+    assert.ok(!m.sameCollezione(list[1], null));
+  });
+
+  // The rule of CONTRACTS.md 4.4: a work belongs to a collection by the slug of the name.
+  const SPELLINGS = {
+    'other capitals': 'Noi, donna.',
+    'no punctuation': 'noi donna',
+    'other punctuation': '«noi; DONNA!»',
+    'inner spaces': 'noi,   DONNA.',
+    'a line break inside': 'noi,\nDONNA.',
+    'outer spaces': '  noi, DONNA.  ',
+    'accents': 'nòi, DÒNNA.',
+  };
+  for (const [name, spelling] of Object.entries(SPELLINGS)) {
+    test(`a different spelling belongs to the collection: ${name}`, () => {
+      const list = collezioni().collezioni;
+      assert.ok(m.inCollezione({ collezione: spelling }, 'noi, DONNA.'));
+      assert.ok(m.sameCollezioneName(spelling, 'noi, DONNA.'));
+      assert.equal(m.findCollezione(list, spelling), list[0]);
+      assert.deepEqual(m.collezioniWithImplicit(list, [{ collezione: spelling }]), list, 'no implicit look-alike');
+    });
+  }
+
+  test('collezioniWithImplicit: the file’s entries, then the names found only in the works, by first appearance', () => {
+    const opere = [
+      { data: { collezione: 'Ritratti' } },
+      { data: { collezione: 'noi, DONNA.' } },
+      { collezione: '' },
+      { data: { collezione: ' Notturni ' } },
+      { data: { collezione: 'Ritratti' } },
+    ];
+    assert.deepEqual(m.collezioniWithImplicit(collezioni().collezioni, opere), [
+      ...collezioni().collezioni,
+      { nome: 'Ritratti', periodo: '', testo: '', inHome: false, implicit: true },
+      { nome: 'Notturni', periodo: '', testo: '', inHome: false, implicit: true },
+    ]);
+    assert.deepEqual(m.collezioniWithImplicit([], []), []);
+  });
+
+  test('collezioniWithImplicit: one implicit collection per slug, named with the first spelling met', () => {
+    const opere = [
+      { collezione: 'Ritratti' },
+      { collezione: 'RITRATTI!' },
+      { collezione: 'Noi Donna' }, // the defined «noi, DONNA.»
+      { collezione: 'ritratti' },
+      { collezione: 'Ritràtti  ' },
+    ];
+    const list = m.collezioniWithImplicit(collezioni().collezioni, opere);
+    assert.deepEqual(list.map((c) => c.nome), ['noi, DONNA.', 'Paesaggi', 'Ritratti']);
+    // every name of the list opens (its route is its slug) and finds exactly its works
+    const slugs = list.map((c) => m.collezioneSlug(c.nome));
+    assert.equal(new Set(slugs).size, slugs.length, 'no two collections share a slug');
+    for (const c of list) assert.equal(m.findCollezioneBySlug(list, m.collezioneSlug(c.nome)), c);
+    assert.equal(opere.filter((o) => m.inCollezione(o, 'Ritratti')).length, 4);
+  });
+
+  test('collezioniWithImplicit / normalizeCollezione: an entry with a missing or wrong value still opens', () => {
+    const broken = [
+      { nome: 'Senza testo', periodo: '2023', inHome: true },
+      { nome: 'Senza periodo', testo: 'Testo.', inHome: 'sì' },
+      { nome: 'Numeri', periodo: 2023, testo: null, inHome: 1, anno: 2023 },
+      null,
+      'Una stringa',
+      { periodo: '2020' },
+    ];
+    assert.deepEqual(m.collezioniWithImplicit(broken, []), [
+      { nome: 'Senza testo', periodo: '2023', testo: '', inHome: true },
+      { nome: 'Senza periodo', periodo: '', testo: 'Testo.', inHome: false },
+      { nome: 'Numeri', periodo: '', testo: '', inHome: false },
+    ]);
+    assert.deepEqual(m.usableCollezioni(undefined), []);
   });
 });
 
@@ -274,5 +448,9 @@ describe('order, names, messages', () => {
     assert.equal(m.commitMessage('delete', 'Sorellanza'), 'opera: eliminata «Sorellanza»');
     assert.equal(m.commitMessage('reorder'), 'opere: nuovo ordine');
     assert.equal(m.commitMessage('profilo'), 'profilo: aggiornato');
+    assert.equal(m.commitMessage('create-collezione', 'noi, DONNA.'), 'collezione: aggiunta «noi, DONNA.»');
+    assert.equal(m.commitMessage('update-collezione', 'noi, DONNA.'), 'collezione: modificata «noi, DONNA.»');
+    assert.equal(m.commitMessage('delete-collezione', 'noi, DONNA.'), 'collezione: eliminata «noi, DONNA.»');
+    assert.equal(m.commitMessage('reorder-collezioni'), 'collezioni: nuovo ordine');
   });
 });

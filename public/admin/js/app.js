@@ -3,7 +3,8 @@
  *
  * How it works (for whoever maintains it):
  *  - There is no server. The "database" is the GitHub repository of the website
- *    (src/content/opere/<slug>/ and src/content/profilo/). The admin reads and writes those files
+ *    (src/content/opere/<slug>/, src/content/profilo/ and src/content/collezioni/collezioni.json).
+ *    The admin reads and writes those files
  *    through the GitHub API with a fine-grained token (store.js, github.js).
  *  - Every save is one commit on the branch; the push starts .github/workflows/deploy.yml, which
  *    rebuilds and publishes the site in 1–3 minutes.
@@ -11,9 +12,12 @@
  *    session { owner, repo, branch, token } then stays in localStorage until "Esci" — except on
  *    <user>.github.io (see SESSION_STORAGE).
  *  - Routes live in the #hash, so they work under any base path:
- *      #/ list · #/nuova new work · #/opera/<slug> edit · #/profilo · #/fatto success
+ *      #/ list · #/nuova new work · #/opera/<slug> edit · #/profilo · #/fatto success ·
+ *      #/collezioni the collections · #/collezione-nuova · #/collezione/<slug> one collection
+ *    (<slug> = collezioneSlug of its name, the same as its anchor on the site, /opere/#serie-<slug>)
  *  - Unsaved work stays on the phone (IndexedDB, drafts.js): the new work, and changes to an existing
  *    work or to the profile. Leaving a screen in any way (back swipe, reload, expired key) keeps them.
+ *    The short collection form keeps nothing: its back arrow asks before losing changes.
  *  - After a save, the loaded data is updated at once (store.js withSaved) and then reloaded from GitHub.
  *  - Local development: see env.js (?api=… on localhost) and scripts/dev/admin-dev.mjs.
  */
@@ -21,7 +25,10 @@ import { resolveEnv } from './env.js';
 import { decryptAuth, isAuthConfig, normalizeEmail } from './crypto.js';
 import { isKeyError, KEY_INVALID_MESSAGE } from './github.js';
 import { Store, browserCache, withSaved, withOrder } from './store.js';
-import { loadDraft, saveDraft, clearDraft, clearAllDrafts, NEW_WORK, PROFILE, workKey } from './drafts.js';
+import { findCollezioneBySlug } from './model.js';
+import {
+  loadDraft, saveDraft, clearDraft, clearAllDrafts, NEW_WORK, PROFILE, workKey, followCollezione, rebaseEdit,
+} from './drafts.js';
 import { h, toast, topbar, progress, errorSheet, stepHandledBack, dropStaleStep } from './ui.js';
 import { renderLogin, renderNotConfigured, renderMessage } from './screens/login.js';
 import { renderList } from './screens/list.js';
@@ -30,6 +37,7 @@ import {
 } from './screens/form.js';
 import { renderProfile } from './screens/profile.js';
 import { renderDone } from './screens/done.js';
+import { renderCollezioni, renderCollezione, SERIE_PAGE, seriePage } from './screens/collezioni.js';
 
 const SESSION_KEY = 'tiz-admin:session';
 // <user>.github.io is one origin shared by every GitHub Pages site of the account, so a script on
@@ -45,7 +53,7 @@ const root = document.getElementById('app');
 const state = {
   store: null, // Store once logged in
   authConfig: null, // parsed auth.json
-  data: null, // { head, opere, profilo, problems }
+  data: null, // { head, opere, profilo, problems, collezioni }
   loading: null, // Promise while loading
   loadError: null,
   loadedAt: 0,
@@ -55,7 +63,7 @@ const state = {
   lastResult: null, // what the success screen shows
   newDraft: null, // the "Nuova opera" being written
   saveSeq: 0, // +1 on every save: a load that started before it must not bring back older data
-  pendingPages: new Map(), // public page (slug | PROFILE) → time of a save of this phone not yet online
+  pendingPages: new Map(), // public page (slug | PROFILE | serie:<slug>) → time of a save of this phone not yet online
   savedCommits: new Map(), // public page → commit of this phone's last save of it
 };
 
@@ -196,6 +204,7 @@ function withData(render) {
 
 async function showNewWork() {
   let restored = false;
+  await draftMoves; // a collection renamed just now: its new name first
   if (!state.newDraft) {
     const stored = await loadDraft(NEW_WORK);
     if (currentRoute().page !== 'nuova' || state.newDraft) return route();
@@ -211,6 +220,7 @@ async function showNewWork() {
 /** Edit form of a work, with this phone's unsaved changes to it when there are some. */
 async function showWork(slug) {
   const hash = location.hash;
+  await draftMoves; // a collection renamed or deleted just now: its kept edit follows it first
   const stored = await loadDraft(workKey(slug));
   if (location.hash !== hash || !state.store || !state.data) return; // she went elsewhere meanwhile
   const opera = state.data.opere.find((o) => o.slug === slug);
@@ -242,6 +252,15 @@ async function showProfile() {
   mount(renderProfile(app, { stored: keep }));
 }
 
+/** One collection (its slug is in the #hash); a name changed meanwhile on another device is not found. */
+function showCollezione(slug) {
+  const collezione = findCollezioneBySlug(state.data.collezioni.list, slug);
+  if (!collezione) {
+    return mount(errorView('Collezione non trovata', 'Questa collezione non c’è più: forse è stata eliminata o ha cambiato nome.', 'Torna alle collezioni', () => replaceHash('#/collezioni')));
+  }
+  mount(renderCollezione(app, { collezione }));
+}
+
 let lastRoutedHash = null;
 
 function route() {
@@ -254,6 +273,9 @@ function route() {
   if (page === 'nuova') return withData(showNewWork);
   if (page === 'opera' && arg) return withData(() => showWork(arg));
   if (page === 'profilo') return withData(showProfile);
+  if (page === 'collezioni') return withData(() => mount(renderCollezioni(app)));
+  if (page === 'collezione-nuova') return withData(() => mount(renderCollezione(app, { collezione: null })));
+  if (page === 'collezione' && arg) return withData(() => showCollezione(arg));
   mount(renderList(app));
   if (!state.data && !state.loading) loadData();
 }
@@ -342,13 +364,16 @@ function markPublishing() {
 }
 
 /**
- * Public page of a work (`slug`) or of the profile (PROFILE): its URL, and whether this phone's last
- * save of it is online yet (a new work has no page at all before the publish finishes).
+ * Public page of a work (`slug`), of the profile (PROFILE) or of a collection (`serie:<slug>`, its
+ * group on /opere/): its URL, and whether this phone's last save of it is online yet (a new work has
+ * no page at all before the publish finishes).
  */
 function sitePage(key) {
   const sha = state.savedCommits.get(key);
+  const serie = key.startsWith(SERIE_PAGE) ? key.slice(SERIE_PAGE.length) : null;
+  const path = key === PROFILE ? 'chi-sono/' : serie ? 'opere/' : `opere/${key}/`;
   // ?v=<commit>: after a save the browser must not show the copy of the page it cached before.
-  const url = env.siteUrl(key === PROFILE ? 'chi-sono/' : `opere/${key}/`) + (sha ? `?v=${sha.slice(0, 7)}` : '');
+  const url = env.siteUrl(path) + (sha ? `?v=${sha.slice(0, 7)}` : '') + (serie ? `#serie-${serie}` : '');
   const since = state.pendingPages.get(key);
   const ready = !since || (state.deployDisabled && Date.now() - since > PUBLISH_GUESS_MS);
   const running = state.deployDisabled || Boolean(state.deploy && state.deploy.state === 'running');
@@ -356,6 +381,25 @@ function sitePage(key) {
 }
 
 /* ---------- saving (called by the screens) ---------- */
+
+/**
+ * The public pages a save changes (for «Vedi sul sito»): the work, the profile, or a collection's
+ * group on /opere/ and the pages of the works the same commit rewrote (a rename, a delete).
+ */
+function savedPages(result) {
+  switch (result.action) {
+    case 'profilo':
+      return [PROFILE];
+    case 'delete':
+      return [];
+    case 'collezione':
+      return [seriePage(result.collezione.nome), ...result.opere.map((o) => o.slug)];
+    case 'delete-collezione':
+      return result.opere.map((o) => o.slug);
+    default:
+      return [result.slug];
+  }
+}
 
 function onSaved(result) {
   state.saveSeq += 1;
@@ -366,11 +410,14 @@ function onSaved(result) {
     if (state.newDraft) state.newDraft.onPhotosChange = null;
     state.newDraft = null;
     dropDraft(NEW_WORK);
-  } else {
-    dropDraft(result.action === 'profilo' ? PROFILE : workKey(result.slug));
+  } else if (result.action === 'profilo') {
+    dropDraft(PROFILE);
+  } else if (result.action === 'update' || result.action === 'delete') {
+    dropDraft(workKey(result.slug));
+  } else if (result.action === 'collezione' || result.action === 'delete-collezione') {
+    followCollezioneDrafts(result);
   }
-  const page = result.action === 'profilo' ? PROFILE : result.action === 'delete' ? null : result.slug;
-  if (page) {
+  for (const page of savedPages(result)) {
     state.pendingPages.set(page, Date.now());
     if (result.commitSha) state.savedCommits.set(page, result.commitSha);
   }
@@ -395,16 +442,19 @@ async function handleError(err, retry) {
   if (again) await retry();
 }
 
-/** "Salva l’ordine" of the list. Resolves true when saved. */
-async function saveOrder(slugs) {
+/**
+ * "Salva l’ordine" of the works or of the collections: `task` commits, `apply` puts the result into
+ * the loaded data. Resolves true when saved.
+ */
+async function runOrder(task, apply) {
   for (;;) {
     try {
       progress.show('Salvo l’ordine…');
-      const result = await state.store.reorder(slugs);
+      const result = await task();
       progress.hide();
       toast('Ordine salvato: sarà online tra circa 2\u00a0minuti.');
       state.saveSeq += 1;
-      if (state.data) state.data = withOrder(state.data, result.ordini);
+      if (state.data) state.data = apply(state.data, result);
       markPublishing();
       reloadAfterSave();
       return true;
@@ -419,6 +469,12 @@ async function saveOrder(slugs) {
     }
   }
 }
+
+/** "Salva l’ordine" of «Le mie opere» (`slugs` first to last). */
+const saveOrder = (slugs) => runOrder(() => state.store.reorder(slugs), (data, result) => withOrder(data, result.ordini));
+
+/** "Salva l’ordine" of «Collezioni» (`names` first to last; one commit of collezioni.json). */
+const saveCollezioniOrder = (names) => runOrder(() => state.store.reorderCollezioni(names), withSaved);
 
 /* ---------- unsaved work kept on the phone (IndexedDB, drafts.js) ---------- */
 
@@ -441,6 +497,46 @@ function flushDrafts() {
     else clearDraft(key);
   }
   pendingDrafts.clear();
+}
+
+/** Pending updates of kept drafts after a collection save (followCollezioneDrafts); screens await it. */
+let draftMoves = Promise.resolve();
+
+/**
+ * A collection renamed or deleted on this phone: the same commit rewrote its works (new
+ * `aggiornataIl`), so their unsaved edits kept here would look out of date and be thrown away when
+ * opened. Each of them moves to the new version and follows the new name ('' after a delete), unless
+ * it had chosen another collection on purpose (drafts.js rebaseEdit). The new-work draft follows the
+ * name too.
+ */
+function followCollezioneDrafts(result) {
+  const deleted = result.action === 'delete-collezione';
+  const from = deleted ? result.nome : result.previousNome;
+  const to = deleted ? '' : result.collezione.nome;
+  if (from == null || from === to) return; // a new collection, or the name did not change
+  if (state.newDraft) {
+    const next = followCollezione(state.newDraft.fields.collezione, from, to);
+    if (next !== state.newDraft.fields.collezione) {
+      state.newDraft.fields.collezione = next;
+      persistDraft();
+    }
+  }
+  const rewritten = result.rewritten || [];
+  draftMoves = draftMoves
+    .then(async () => {
+      if (!state.store) return; // «Esci» meanwhile: every draft is gone
+      if (!state.newDraft) {
+        const stored = await loadDraft(NEW_WORK);
+        const next = stored && followCollezione(stored.fields.collezione, from, to);
+        if (stored && next !== stored.fields.collezione) await saveDraft({ ...stored, fields: { ...stored.fields, collezione: next } }, NEW_WORK);
+      }
+      for (const change of rewritten) {
+        const stored = await loadDraft(workKey(change.slug));
+        const moved = rebaseEdit(stored, change, from, to);
+        if (moved !== stored) await saveDraft(moved, workKey(change.slug));
+      }
+    })
+    .catch(() => {}); // best effort, like every draft
 }
 
 function dropDraft(key) {
@@ -598,9 +694,11 @@ const app = {
   back,
   home: () => replaceHash('#/'),
   newWork: () => replaceHash('#/nuova'),
+  collezioni: () => replaceHash('#/collezioni'),
   onSaved,
   handleError,
   saveOrder,
+  saveCollezioniOrder,
   persistDraft,
   persistEdit,
   discardDraft,
@@ -640,7 +738,7 @@ function boot() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') return flushDrafts();
     if (!state.store) return;
-    if (Date.now() - state.loadedAt > 60000 && currentView && currentView.name === 'list') loadData();
+    if (Date.now() - state.loadedAt > 60000 && currentView && (currentView.name === 'list' || currentView.name === 'collezioni')) loadData();
     pollDeploy();
   });
   window.addEventListener('beforeunload', (e) => {

@@ -20,8 +20,9 @@ import {
   mottoParts,
   paintName,
   paintVar,
+  SERIES_COUNT,
+  homeSections,
   pickQuote,
-  pickSeries,
   realScaleSizes,
   splitLastWord,
   strokeAt,
@@ -43,9 +44,9 @@ const RAW = [
   ['istinto', 100, 100, false, 'Con l’istinto non c’è niente da imparare: sono tutte quelle azioni che avvengono naturalmente, senza il bisogno di pensarci.'],
   ['sorellanza', 120, 150, false, 'Sorellanza è una parola che nel suo cuore ne racchiude un’altra: alleanza. È un patto arcaico, che nasce dalle donne che per secoli, e da secoli, si sono sostenute.'],
 ];
-const WORKS = RAW.map(([id, w, h, featured, testo]) => ({ id, w, h, ratio: w / h, featured, testo, collezione: SERIE, anno: 2023 }));
+const WORKS = RAW.map(([id, w, h, featured, testo]) => ({ id, w, h, ratio: w / h, featured, testo }));
 const ids = (list) => list.map((work) => work.id);
-const work = (id, extra = {}) => ({ id, w: 100, h: 100, ratio: 1, featured: false, testo: '', collezione: '', anno: null, ...extra });
+const work = (id, extra = {}) => ({ id, w: 100, h: 100, ratio: 1, featured: false, testo: '', ...extra });
 
 describe('paintName / paintVar', () => {
   test('an explicit colore wins', () => {
@@ -308,47 +309,52 @@ describe('pickQuote', () => {
   });
 });
 
-describe('pickSeries', () => {
-  test('our data: the series of the first hero work, without hero and quote works', () => {
-    const series = pickSeries(WORKS, ['liberi-di-volare', 'estasi', 'guardami', 'sorellanza']);
-    assert.equal(series.name, SERIE);
-    assert.equal(series.year, 2023);
-    assert.deepEqual(ids(series.works), ['il-risveglio-di-madre-natura', 'donna-sapiens', 'gioventu', 'confidenze', 'il-coraggio-di-guardare-oltre']);
+describe('homeSections', () => {
+  const serie = (nome, works, inHome = true) => ({ nome, inHome, works });
+
+  test('our data: «noi, DONNA.» in home, without hero and quote works', () => {
+    const sections = homeSections([serie(SERIE, WORKS)], WORKS, ['liberi-di-volare', 'estasi', 'guardami', 'sorellanza']);
+    assert.equal(sections.length, 1);
+    assert.equal(sections[0].serie.nome, SERIE);
+    assert.deepEqual(ids(sections[0].works), ['il-risveglio-di-madre-natura', 'donna-sapiens', 'gioventu', 'confidenze', 'il-coraggio-di-guardare-oltre']);
   });
 
-  test('first hero work without a series → the most common series (ties → first met)', () => {
-    const list = [work('hero'), work('a', { collezione: 'Mari' }), work('b', { collezione: 'Volti', anno: 2021 }), work('c', { collezione: 'Volti', anno: 2024 }), work('d', { collezione: 'Mari' }), work('e', { collezione: 'Volti', anno: null })];
-    const series = pickSeries(list, ['hero']);
-    assert.equal(series.name, 'Volti');
-    assert.equal(series.year, 2024);
-    assert.deepEqual(ids(series.works), ['b', 'c', 'e']);
-    const tie = pickSeries([work('a', { collezione: 'Mari' }), work('b', { collezione: 'Volti' })], []);
-    assert.equal(tie.name, 'Mari');
+  test('one section per series «In home», in the given order; the others are left out', () => {
+    const list = [work('a'), work('b'), work('c'), work('d'), work('e')];
+    const mari = serie('Mari', [list[3], list[4]]);
+    const volti = serie('Volti', [list[0], list[2]]);
+    const fiori = serie('Fiori', [list[1]], false);
+    const sections = homeSections([mari, fiori, volti], list);
+    assert.deepEqual(sections.map((s) => s.serie.nome), ['Mari', 'Volti']);
+    assert.deepEqual(sections.map((s) => ids(s.works)), [['d', 'e'], ['a', 'c']]);
+    assert.equal(sections[0].serie, mari, 'the series object is passed through');
   });
 
-  test('seriesOf picks the anchor explicitly', () => {
-    const list = [work('a', { collezione: 'Mari' }), work('b', { collezione: 'Volti' }), work('c', { collezione: 'Volti' })];
-    assert.equal(pickSeries(list, ['c'], 'a').name, 'Mari');
+  test(`at most ${SERIES_COUNT} works per section, display order kept`, () => {
+    const list = Array.from({ length: 9 }, (_, i) => work(`w${i}`));
+    const [section] = homeSections([serie('Mari', list)], list, ['w0']);
+    assert.equal(SERIES_COUNT, 5);
+    assert.deepEqual(ids(section.works), ['w1', 'w2', 'w3', 'w4', 'w5']);
   });
 
-  test('year is null when no work of the series has one', () => {
-    assert.equal(pickSeries([work('a', { collezione: 'Mari' })]).year, null);
+  test('a series with every work in hero or quote is skipped', () => {
+    const list = [work('hero'), work('quote'), work('a')];
+    const sections = homeSections([serie('Mari', [list[0], list[1]]), serie('Volti', [list[2]])], list, ['hero', 'quote']);
+    assert.deepEqual(sections.map((s) => s.serie.nome), ['Volti']);
   });
 
-  test('at most 5 works', () => {
-    const list = Array.from({ length: 9 }, (_, i) => work(`w${i}`, { collezione: 'Mari' }));
-    assert.deepEqual(ids(pickSeries(list, ['w0']).works), ['w1', 'w2', 'w3', 'w4', 'w5']);
-  });
-
-  test('no series at all → name null and the first 5 works not excluded', () => {
+  test('no series in home (or none with a work left) → "Le ultime opere": the first 5 works not excluded', () => {
     const list = Array.from({ length: 8 }, (_, i) => work(`w${i}`));
-    assert.deepEqual(pickSeries(list, ['w1', 'w3']), { name: null, year: null, works: list.filter((w) => !['w1', 'w3'].includes(w.id)).slice(0, 5) });
+    const latest = [{ serie: null, works: list.filter((w) => !['w1', 'w3'].includes(w.id)).slice(0, 5) }];
+    assert.deepEqual(homeSections([], list, ['w1', 'w3']), latest);
+    assert.deepEqual(homeSections([serie('Mari', list, false)], list, ['w1', 'w3']), latest);
+    assert.deepEqual(homeSections([serie('Mari', [list[1]])], list, ['w1', 'w3']), latest);
   });
 
-  test('every work of the series excluded → falls back like no series', () => {
-    const list = [work('hero', { collezione: 'Mari' }), work('a'), work('b')];
-    assert.deepEqual(pickSeries(list, ['hero']), { name: null, year: null, works: [list[1], list[2]] });
-    assert.deepEqual(pickSeries([], []), { name: null, year: null, works: [] });
+  test('nothing left to show → no section at all', () => {
+    assert.deepEqual(homeSections([], []), []);
+    const list = [work('a'), work('b')];
+    assert.deepEqual(homeSections([serie('Mari', list)], list, ['a', 'b']), []);
   });
 });
 

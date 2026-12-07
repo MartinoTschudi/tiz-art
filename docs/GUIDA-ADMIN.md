@@ -51,7 +51,7 @@ Se leggi **«E-mail o password non corretti»**: controlla le maiuscole e gli sp
   - **Pubblicazione in corso… (1–3 minuti)**: il sito si sta aggiornando (vedi § 13).
   - **Problema nell’ultima pubblicazione**: vedi § 14.
 - quante opere hai (e quante sono nascoste);
-- i pulsanti **Profilo** e **Cambia l’ordine**;
+- i pulsanti **Profilo**, **Collezioni** (vedi § 10a) e **Cambia l’ordine**;
 - le tue opere, nell’ordine del sito. Ogni opera mostra la foto, il titolo, l’anno e le misure.
   - **★ In evidenza**: è tra i 3 quadri grandi in cima alla pagina iniziale (vedi § 9).
   - **In evidenza, non in home**: è in evidenza, ma più in alto nella lista ci sono già 3 opere in evidenza
@@ -85,10 +85,9 @@ Tocca un’opera per aprirla e modificarla.
 5. **Misure in cm**: **Larghezza** e **Altezza**, per esempio `100` e `140` (anche `100,5`).
    Sul sito appaiono come «100 × 140 cm», solo se ci sono tutte e due.
 6. **Tecnica**, per esempio «Acrilico su tela». Mentre scrivi l’admin ti propone quelle che hai già usato.
-7. **Collezione**: il nome della serie, per esempio «noi, DONNA.». Scegli quella già usata dalla
-   lista, così il nome è scritto sempre uguale. Se il quadro non fa parte di una serie, lascialo vuoto.
-   La serie del primo quadro in evidenza ha una sezione tutta sua nella pagina iniziale, con il nome
-   in grande e alcune opere della serie.
+7. **Collezione**: la serie di cui fa parte il quadro, per esempio «noi, DONNA.». Tocca il campo e
+   scegli dalla lista. Se il quadro non fa parte di una serie, lascia **Nessuna**.
+   Una collezione nuova si crea prima in **Collezioni** (§ 10a): poi la trovi in questa lista.
 8. **Testo**: il racconto dell’opera. Per un **nuovo paragrafo lascia una riga vuota**.
    La prima frase del testo (se non è troppo corta né troppo lunga) può comparire come citazione,
    scritta in grande, nella pagina iniziale: conviene che stia bene anche da sola.
@@ -234,6 +233,44 @@ lista. Il colore non tocca mai il quadro: la foto resta com’è.
 
 Sul sito le opere appaiono in quest’ordine. Le opere nuove vanno sempre in cima.
 
+## 10a. Le collezioni
+
+Una **collezione** è una serie di quadri, per esempio «noi, DONNA.». Sul sito, nella pagina **Opere**, i
+quadri di ogni collezione stanno insieme, sotto il nome della collezione, il suo periodo e il suo testo.
+Dopo le collezioni vengono le **Altre opere**, cioè i quadri senza collezione.
+
+In «Le mie opere» tocca **Collezioni**. Vedi le tue collezioni, nell’ordine del sito. Ognuna mostra il
+nome, il periodo (o gli anni dei suoi quadri) e quanti quadri ha.
+
+- **In home**: la collezione ha una sezione tutta sua nella pagina iniziale, con alcuni dei suoi quadri.
+- **Non si vede sul sito**: la collezione non ha ancora un quadro visibile. Sul sito compare quando ne ha uno.
+- **Non ancora sistemata** (riquadro tratteggiato): questo nome è scritto in qualche quadro, ma non è
+  ancora una collezione vera. Toccala, scrivi se vuoi periodo e testo, e tocca **Salva**.
+
+**Creare una collezione**
+1. Tocca **+ Nuova collezione**.
+2. **Nome** (obbligatorio): come lo vuoi vedere sul sito. Due collezioni non possono avere lo stesso nome
+   (neanche con maiuscole o accenti diversi).
+3. **Periodo** (facoltativo): per esempio `2023`, oppure `2022–2024`, oppure `aprile – maggio 2023`.
+   Se lo lasci vuoto, il sito mostra gli anni dei suoi quadri.
+4. **Testo** (facoltativo): due parole sulla serie. Per un nuovo paragrafo lascia una riga vuota.
+5. **In home**: accendilo se vuoi la collezione nella pagina iniziale.
+6. Tocca **Salva**.
+7. Poi apri i quadri della serie e scegli la collezione in **Collezione** (§ 4, punto 7).
+
+**Modificare una collezione**: toccala, cambia quello che vuoi e tocca **Salva**. Sotto vedi i suoi quadri:
+toccane uno per aprirlo. Se cambi il **nome**, l’admin te lo dice («Il nome cambia anche nei suoi … quadri»)
+e lo cambia da solo in tutti i suoi quadri.
+
+**Cambiare l’ordine**: tocca **Cambia l’ordine**, sposta le collezioni con **↑** e **↓**, poi
+**Salva l’ordine**. Sul sito (pagina Opere e pagina iniziale) appaiono in quest’ordine.
+
+**Eliminare una collezione**: aprila, in fondo tocca **Elimina collezione** e conferma. I quadri **restano
+sul sito**, solo senza collezione.
+
+Se torni indietro con la freccia **←** senza salvare, l’admin ti chiede «Uscire senza salvare?». Le
+modifiche a una collezione **non** restano sul telefono: salva prima di uscire.
+
 ## 11. Eliminare un’opera
 
 Solo per errori o prove: un’opera eliminata non torna più.
@@ -281,9 +318,11 @@ Niente panico: quello che hai salvato non si perde. Quasi sempre basta **Riprova
 | «L’admin non è ancora configurato» | Chiama Martino. |
 | «Connessione assente o instabile» oppure «La connessione è troppo lenta o si è interrotta» | Controlla il Wi-Fi o i dati mobili, poi tocca **Riprova**. |
 | «Non è stato possibile salvare» | Tocca **Riprova**. Quello che hai scritto resta nel modulo. Se il salvataggio era già arrivato, non viene fatto due volte. |
-| «Quest’opera è stata cambiata dopo che l’hai aperta…» (o «Il profilo è stato cambiato…») | Qualcuno l’ha salvata nel frattempo (per esempio Martino dal computer). Torna alle opere, tocca **↻**, riapri l’opera e rifai la modifica. |
+| «Quest’opera è stata cambiata dopo che l’hai aperta…» (o «Il profilo è stato cambiato…», «Questa collezione è stata cambiata…») | Qualcuno l’ha salvata nel frattempo (per esempio Martino dal computer). Torna alle opere, tocca **↻**, riapri l’opera e rifai la modifica. |
 | «Qualcun altro sta salvando proprio adesso» o «Il salvataggio non è riuscito» | Aspetta qualche secondo e tocca **Riprova**. |
 | «Non trovo più questo dato» | Torna alle opere e tocca **↻**, poi riprova. |
+| «C’è già una collezione…» | Scegli un altro nome per la collezione. |
+| «Questa collezione non esiste più…» o «Collezione non trovata» | Forse è stata eliminata o rinominata da un altro dispositivo. Torna alle collezioni e tocca **↻**. |
 | «Il sito non accetta modifiche in questo momento» | Chiama Martino. |
 | «Lista non aggiornata» | Controlla la connessione e tocca **Riprova** in quella riga. |
 | «GitHub ha ricevuto troppe richieste. Riprova tra … minuti» | Aspetta i minuti indicati. |
@@ -361,6 +400,16 @@ Ogni `opera.json` ha `colore` (`"ocra"`, `"rosso"`, `"terracotta"`, `"ottanio"`,
 automatico, CONTRACTS §4.1). Un file salvato da un admin più vecchio può non averlo: il sito lo legge come
 `null`, `npm run check:content` dà solo un avviso (non un errore) e il prossimo **Salva** di Tiziana lo
 aggiunge.
+
+### Le collezioni
+Le collezioni stanno in `src/content/collezioni/collezioni.json` (CONTRACTS §4.4): nome, periodo, testo,
+«In home», nell’ordine del sito. Un quadro appartiene a una collezione quando il suo `collezione` dà lo
+stesso slug del nome (maiuscole, accenti, punteggiatura e spazi non contano: «Noi, donna» è «noi, DONNA.»;
+`check:content` lo segnala con un avviso, e l’admin scrive il nome giusto al prossimo salvataggio del
+quadro). Un nome scritto in un quadro ma non nel file è una collezione «non ancora sistemata»: il sito la
+mostra lo stesso (dopo le altre), `npm run check:content` dà solo un avviso e l’admin la aggiunge al file
+quando Tiziana la salva. Rinominare o eliminare una collezione riscrive i suoi `opera.json` nello stesso commit.
+Se il file non è leggibile l’admin non lo sovrascrive: Tiziana vede un avviso in «Le mie opere».
 
 ### Il film della mostra
 Il film su «Chi sono» (`public/video/`, CONTRACTS §5.6) non passa dall’admin: è un file del repository, con

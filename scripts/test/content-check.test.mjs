@@ -8,7 +8,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { checkContent, readImageSize } from '../check-content.mjs';
+import { checkContent, readImageSize, slugify } from '../check-content.mjs';
+import { slugify as adminSlugify } from '../../public/admin/js/model.js';
+import { slugify as siteSlugify } from '../../src/components/lib/slug.ts';
 
 const SCRIPT = fileURLToPath(new URL('../check-content.mjs', import.meta.url));
 const REPO = fileURLToPath(new URL('../../', import.meta.url));
@@ -62,6 +64,7 @@ function webp(width, height) {
 const OPERA_JSON = 'src/content/opere/prima-opera/opera.json';
 const BOZZA_JSON = 'src/content/opere/bozza/opera.json';
 const PROFILO_JSON = 'src/content/profilo/profilo.json';
+const COLLEZIONI_JSON = 'src/content/collezioni/collezioni.json';
 const SITO_JSON = 'src/data/sito.json';
 
 const OPERA = {
@@ -102,6 +105,14 @@ const PROFILO = {
   ritratto: './ritratto-ab12cd.jpg',
   aggiornatoIl: '2026-11-02T12:00:00.000Z',
 };
+// The collection of OPERA (BOZZA has none) and one without works or optional values.
+const COLLEZIONI = {
+  collezioni: [
+    { nome: 'noi, DONNA.', periodo: '2023', testo: 'Primo paragrafo.\n\nSecondo.', inHome: true },
+    { nome: 'Paesaggi', periodo: '', testo: '', inHome: false },
+  ],
+  aggiornatoIl: '2026-12-07T12:00:00.000Z',
+};
 const SITO = {
   nome: 'Tiziana Tschudi Belloli',
   firma: 'TIZ',
@@ -141,6 +152,7 @@ function makeTree(t) {
   write(root, 'src/content/opere/bozza/01.webp', webp(640, 480));
   write(root, PROFILO_JSON, json(PROFILO));
   write(root, 'src/content/profilo/ritratto-ab12cd.jpg', jpeg(600, 800));
+  write(root, COLLEZIONI_JSON, json(COLLEZIONI));
   write(root, SITO_JSON, json(SITO));
   return root;
 }
@@ -228,6 +240,12 @@ describe('check-content: valid content', () => {
     editJson(root, OPERA_JSON, (data) => Object.assign(data, { anno: 2100, ordine: -2147483648 }));
     editJson(root, PROFILO_JSON, (data) => Object.assign(data, { motto: 'm'.repeat(160), bio: 'b'.repeat(8000), ritratto: null }));
     remove(root, 'src/content/profilo/ritratto-ab12cd.jpg');
+    editJson(root, COLLEZIONI_JSON, (data) => {
+      // 50 collections with names of 120 characters (slugs are cut to 60: they differ at the start)
+      data.collezioni = Array.from({ length: 50 }, (_, i) => ({ nome: `${String(i).padStart(2, '0')} ${'n'.repeat(117)}`, periodo: 'p'.repeat(40), testo: 't'.repeat(2000), inHome: i % 2 === 0 }));
+      data.collezioni[0].nome = 'noi, DONNA.';
+      data.collezioni[1].nome = 'c'.repeat(120); // the collection of the draft above
+    });
     assert.deepEqual(lines(checkContent(root).errors), []);
     assert.deepEqual(lines(checkContent(root).warnings), []);
   });
@@ -240,9 +258,25 @@ describe('check-content: valid content', () => {
     }
   });
 
+  test('collections: the file may be missing or empty; works without a collection need none', (t) => {
+    const root = makeTree(t);
+    setOpera({ collezione: '' })(root);
+    remove(root, 'src/content/collezioni');
+    assert.deepEqual(checkContent(root), { errors: [], warnings: [], works: 2, published: 1 }, 'no file');
+    write(root, COLLEZIONI_JSON, json({ collezioni: [], aggiornatoIl: COLLEZIONI.aggiornatoIl }));
+    assert.deepEqual(checkContent(root), { errors: [], warnings: [], works: 2, published: 1 }, 'an empty list');
+  });
+
+  test('collections: a work belongs to one by its trimmed name; names may differ from slugs of works', (t) => {
+    const root = makeTree(t);
+    setOpera({ collezione: 'noi, DONNA.' })(root);
+    editJson(root, BOZZA_JSON, (data) => Object.assign(data, { collezione: 'Paesaggi' }));
+    assert.deepEqual(checkContent(root), { errors: [], warnings: [], works: 2, published: 1 });
+  });
+
   test('ignores .DS_Store files from macOS', (t) => {
     const root = makeTree(t);
-    for (const folder of ['src/content/opere', 'src/content/opere/prima-opera', 'src/content/profilo']) {
+    for (const folder of ['src/content/opere', 'src/content/opere/prima-opera', 'src/content/profilo', 'src/content/collezioni']) {
       write(root, `${folder}/.DS_Store`, 'junk');
     }
     assert.deepEqual(checkContent(root), { errors: [], warnings: [], works: 2, published: 1 });
@@ -255,6 +289,10 @@ const setOpera = (changes) => (root) => editJson(root, OPERA_JSON, (data) => Obj
 const setProfilo = (changes) => (root) => editJson(root, PROFILO_JSON, (data) => Object.assign(data, changes));
 const setSito = (changes) => (root) => editJson(root, SITO_JSON, (data) => Object.assign(data, changes));
 const opereFolder = (root, name) => path.join(root, 'src/content/opere', name);
+
+const setCollezioni = (changes) => (root) => editJson(root, COLLEZIONI_JSON, (data) => Object.assign(data, changes));
+/** Changes the first collection («noi, DONNA.»). */
+const setCollezione = (changes) => (root) => editJson(root, COLLEZIONI_JSON, (data) => Object.assign(data.collezioni[0], changes));
 
 // [name, change to the valid tree, the single error it must cause]
 const ERROR_CASES = [
@@ -316,6 +354,25 @@ const ERROR_CASES = [
   ['portrait with an invalid name', setProfilo({ ritratto: './Ritratto.JPG' }), /"ritratto" must be "\.\/<file>"/],
   ['portrait file missing', (root) => remove(root, 'src/content/profilo/ritratto-ab12cd.jpg'), /profilo\/ritratto-ab12cd\.jpg: image listed in the JSON file is missing/],
   ['profile date missing', (root) => editJson(root, PROFILO_JSON, (data) => delete data.aggiornatoIl), /missing field "aggiornatoIl"/],
+  // Collections
+  ['collections file that is not JSON', (root) => write(root, COLLEZIONI_JSON, '{ "collezioni": ['), /collezioni\.json: is not valid JSON/],
+  ['collections file without its list', (root) => editJson(root, COLLEZIONI_JSON, (data) => delete data.collezioni), /missing field "collezioni"/],
+  ['collections file with an unknown field', setCollezioni({ titolo: 'Serie' }), /unknown field "titolo"/],
+  ['collections as an object', setCollezioni({ collezioni: {} }), /"collezioni" must be a list of at most 50 entries/],
+  ['51 collections', setCollezioni({ collezioni: Array.from({ length: 51 }, (_, i) => ({ nome: `Serie ${i}`, periodo: '', testo: '', inHome: false })) }), /"collezioni" must be a list of at most 50 entries/],
+  ['a collection that is not an object', setCollezioni({ collezioni: ['noi, DONNA.'] }), /"collezioni\[0\]" must be an object/],
+  ['a collection without a name', setCollezione({ nome: '' }), /"collezioni\[0\]\.nome" must not be empty/],
+  ['a collection name with outer spaces', setCollezione({ nome: 'noi, DONNA. ' }), /"collezioni\[0\]\.nome" must not start or end with spaces/],
+  ['a collection name too long', setCollezione({ nome: 'x'.repeat(121) }), /"collezioni\[0\]\.nome" must be at most 120 characters/],
+  ['a period too long', setCollezione({ periodo: 'p'.repeat(41) }), /"collezioni\[0\]\.periodo" must be at most 40 characters/],
+  ['a period with outer spaces', setCollezione({ periodo: ' 2023' }), /"collezioni\[0\]\.periodo" must not start or end with spaces/],
+  ['a period as a number', setCollezione({ periodo: 2023 }), /"collezioni\[0\]\.periodo" must be a text \(string\) \(found 2023\)/],
+  ['a collection text too long', setCollezione({ testo: 't'.repeat(2001) }), /"collezioni\[0\]\.testo" must be at most 2000 characters/],
+  ['«In home» as text', setCollezione({ inHome: 'sì' }), /"collezioni\[0\]\.inHome" must be true or false/],
+  ['a collection with an unknown field', setCollezione({ anno: 2023 }), /unknown field "collezioni\[0\]\.anno"/],
+  ['a collection with a missing field', (root) => editJson(root, COLLEZIONI_JSON, (data) => delete data.collezioni[1].testo), /missing field "collezioni\[1\]\.testo"/],
+  ['two collections with the same address', (root) => editJson(root, COLLEZIONI_JSON, (data) => { data.collezioni[1].nome = 'Noi donna'; }), /"collezioni\[1\]\.nome" "Noi donna" has the same address \(#serie-noi-donna\) as "noi, DONNA\."/],
+  ['collections date that is not UTC', setCollezioni({ aggiornatoIl: '2026-12-07' }), /"aggiornatoIl" must be a UTC date/],
   // Site settings
   ['site settings missing', (root) => remove(root, SITO_JSON), /data\/sito\.json: file is missing/],
   ['site settings with an unknown field', setSito({ telefono: '+41' }), /unknown field "telefono"/],
@@ -363,6 +420,18 @@ const WARNING_CASES = [
   ['fields in another order', (root) => write(root, PROFILO_JSON, json({ bio: PROFILO.bio, ...PROFILO })), /profilo\.json: is valid but not in the format/],
   ['redirect to a hidden artwork', setSito({ redirectVecchioSito: { '/vecchia/': '/opere/bozza/' } }), /redirect \/vecchia\/ → \/opere\/bozza\/: the target page does not exist/],
   ['redirect to an unknown page', setSito({ redirectVecchioSito: { '/vecchia/': '/galleria/' } }), /the target page does not exist/],
+  // A hand edit (or a branch from before collezioni.json) must never stop the deploy: the site shows
+  // such a name as a collection without period and text, after the defined ones.
+  ['an artwork in a collection that is not in the file', setOpera({ collezione: 'Ritratti' }), /collezioni\.json: collezione "Ritratti" of the artwork "prima-opera" is not in this file: the site shows it without period and text/],
+  ['an artwork in a collection, no collections file', (root) => remove(root, 'src/content/collezioni'), /collezioni\.json: collezione "noi, DONNA\." of the artwork "prima-opera" is not in this file \(missing\)/],
+  // A different spelling of a defined name belongs to that collection (CONTRACTS.md 4.4): a warning
+  // that says so, never the "not in this file" one.
+  ['a collection name differing only in capitals', setOpera({ collezione: 'Noi, donna.' }), /collezione "Noi, donna\." of the artwork "prima-opera" is a different spelling of the collection "noi, DONNA\.": the site and the admin treat it as that collection/],
+  ['a collection name with other punctuation', setOpera({ collezione: '«noi; DONNA!»' }), /collezione "«noi; DONNA!»" of the artwork "prima-opera" is a different spelling of the collection "noi, DONNA\."/],
+  ['a collection name with accents', setOpera({ collezione: 'nòi, DONNA.' }), /collezione "nòi, DONNA\." of the artwork "prima-opera" is a different spelling/],
+  ['a collection name with inner spaces', setOpera({ collezione: 'noi,  DONNA.' }), /collezione "noi,  DONNA\." of the artwork "prima-opera" is a different spelling/],
+  ['collections not in the admin format', (root) => write(root, COLLEZIONI_JSON, json({ ...COLLEZIONI, collezioni: COLLEZIONI.collezioni.map((c) => ({ inHome: c.inHome, ...c })) })), /collezioni\.json: is valid but not in the format the admin writes/],
+  ['another file in the collections folder', (root) => write(root, 'src/content/collezioni/vecchie.json', '{}'), /collezioni\/vecchie\.json: is not used/],
   ['old portrait left in the profile folder', (root) => write(root, 'src/content/profilo/ritratto-old000.jpg', jpeg(10, 10)), /profilo\/ritratto-old000\.jpg: is not used by profilo\.json/],
 ];
 
@@ -382,6 +451,17 @@ describe('check-content: warnings', () => {
     });
   }
 
+  test('implicit collections are grouped by slug: one warning for every spelling of a name', (t) => {
+    const root = makeTree(t);
+    setOpera({ collezione: 'Ritratti' })(root);
+    editJson(root, BOZZA_JSON, (data) => Object.assign(data, { collezione: 'RITRATTI!' }));
+    const { errors, warnings } = checkContent(root);
+    assert.deepEqual(lines(errors), []);
+    assert.equal(warnings.length, 1, lines(warnings).join('\n'));
+    // the draft comes first in display order (ordine -10), so its spelling names the collection
+    assert.match(lines(warnings)[0], /collezione "RITRATTI!" of 2 artworks \(bozza, prima-opera\) is not in this file/);
+  });
+
   test('no artworks folder at all (every artwork deleted) is only a warning', (t) => {
     const root = makeTree(t);
     remove(root, 'src/content/opere');
@@ -391,6 +471,21 @@ describe('check-content: warnings', () => {
     assert.match(lines(result.warnings).join('\n'), /src\/content\/opere: folder not found/);
     assert.match(lines(result.warnings).join('\n'), /redirect \/2023\/09\/23\/vecchia\/ → \/opere\/prima-opera\//);
   });
+});
+
+// ── Slugs: the validator, the admin and the site agree ──────────────────────────────────────────
+
+test('check-content: collection slugs follow the admin’s and the site’s rule', () => {
+  const names = [
+    'noi, DONNA.', '«noi, DONNA.»', 'Gioventù', '…e fuori piove', 'L’attesa', "Dall'alba al tramonto", 'Perché così? Sì!',
+    'Straße & Œuvre — Ø', 'ÉTÉ 2024', '2022–2024', '   ', '…', 'Ünïcödé', 'a'.repeat(80),
+    'Una lunghissima collezione con un nome che non finisce mai e poi mai davvero',
+  ];
+  for (const name of names) {
+    assert.equal(slugify(name), adminSlugify(name), name);
+    assert.equal(siteSlugify(name), adminSlugify(name), name);
+  }
+  assert.equal(slugify('noi, DONNA.'), 'noi-donna');
 });
 
 // ── Command line ─────────────────────────────────────────────────────────────────────────────────

@@ -1,7 +1,7 @@
 /**
  * Composition rules of the «Lo studio» design: which colour a work's stroke gets, how works are hung
  * in lists, how the motto breaks, which works fill the home hero, which sentence becomes the quote and
- * which series the home shows.
+ * which series sections the home shows.
  *
  * Pure functions on plain data: no `astro:*` imports and only erasable TypeScript (no enums, no
  * parameter properties), so `scripts/test/composition.test.mjs` imports this file directly through
@@ -296,62 +296,47 @@ export function pickQuote(works: readonly QuoteWork[], heroIds: Iterable<string>
   return null;
 }
 
-// ── Series ────────────────────────────────────────────────────────────────────────────────────────
+// ── Series on the home page ───────────────────────────────────────────────────────────────────────
 
-export interface SeriesWork {
-  id: string;
-  collezione: string;
-  anno: number | null;
+/** A series as homeSections takes it: lib/collezioni.ts → Serie, with its works mapped to the home shape. */
+export interface HomeSerie<T extends { id: string }> {
+  /** «In home» switched on in the admin. */
+  inHome: boolean;
+  /** Its published works in display order. */
+  works: readonly T[];
 }
 
-export interface Series<T extends SeriesWork> {
-  /** The series name; null = no series (the caller titles the section "Le ultime opere"). */
-  name: string | null;
-  /** Latest `anno` of the series' published works, or null. */
-  year: number | null;
+export interface HomeSection<S, T> {
+  /** The series; null = "Le ultime opere" (no series is shown on the home). */
+  serie: S | null;
+  /** Up to 5 works, none of them in `excludeIds`. */
   works: T[];
 }
 
 export const SERIES_COUNT = 5;
 
 /**
- * The home series section. `works` = published works in display order. The series is the
- * `collezione` of `seriesOf` (default: the first id of `excludeIds`, so pass the hero ids first),
- * else the most common non-empty `collezione` (ties → the one met first). Returns up to 5 of its
- * works not in `excludeIds`. No series, or none of its works left → name null and the first 5
- * works not excluded.
+ * The sections between the hero and the quote band. `series` = the series in their display order
+ * (defined ones in the file's order, then the implicit ones, which are never «In home»); `works` =
+ * every published work in display order. Every series with `inHome` gets a section with up to 5 of
+ * its works not in `excludeIds` (hero and quote); one with no work left is skipped. No such section →
+ * one "Le ultime opere" section (serie null) with the first 5 works not excluded; none of those
+ * either → no section at all.
  */
-export function pickSeries<T extends SeriesWork>(
+export function homeSections<T extends { id: string }, S extends HomeSerie<T>>(
+  series: readonly S[],
   works: readonly T[],
   excludeIds: Iterable<string> = [],
-  seriesOf?: string,
-): Series<T> {
-  const excludedList = [...excludeIds];
-  const excluded = new Set(excludedList);
-  const anchorId = seriesOf ?? excludedList[0];
-  const anchor = works.find((work) => work.id === anchorId);
-  const name = anchor?.collezione.trim() || mostCommonSeries(works);
-  const free = works.filter((work) => !excluded.has(work.id));
-  if (name) {
-    const inSeries = works.filter((work) => work.collezione.trim() === name);
-    const shown = free.filter((work) => work.collezione.trim() === name).slice(0, SERIES_COUNT);
-    if (shown.length > 0) {
-      const years = inSeries.map((work) => work.anno).filter((anno): anno is number => typeof anno === 'number');
-      return { name, year: years.length > 0 ? Math.max(...years) : null, works: shown };
-    }
-  }
-  return { name: null, year: null, works: free.slice(0, SERIES_COUNT) };
-}
-
-function mostCommonSeries(works: readonly SeriesWork[]): string | null {
-  const counts = new Map<string, number>();
-  for (const work of works) {
-    const name = work.collezione.trim();
-    if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
-  }
-  let best: string | null = null;
-  for (const [name, count] of counts) if (best === null || count > counts.get(best)!) best = name;
-  return best;
+): HomeSection<S, T>[] {
+  const excluded = new Set(excludeIds);
+  const free = (list: readonly T[]) => list.filter((work) => !excluded.has(work.id)).slice(0, SERIES_COUNT);
+  const sections = series
+    .filter((serie) => serie.inHome)
+    .map((serie) => ({ serie, works: free(serie.works) }))
+    .filter((section) => section.works.length > 0);
+  if (sections.length > 0) return sections;
+  const latest = free(works);
+  return latest.length > 0 ? [{ serie: null, works: latest }] : [];
 }
 
 // ── Long titles ───────────────────────────────────────────────────────────────────────────────────

@@ -5,10 +5,11 @@
  * - ≥ 1024: "← Tutte le opere"; grid `minmax(0,1fr) 400px`, gap 64: the stage (ArtworkGallery) and
  *   the column "{nn} / {total} · {collezione}", title, Anno / Misure / Tecnica, her text + her signature (assets/firma.svg)
  *   (no block at all when the text is empty), "Chiedi di quest’opera →"; then previous / next.
+ *   The series name links to its group on Opere (`/opere/#serie-<slug>`, lib/collezioni.ts).
  * - 640–1023: the same, stacked.
  * - < 640: the header shows "← Opere" + TIZ (BaseLayout headerBack); the painting in a 440 px box,
- *   "{nn} / {total}", title, "anno · misure" / tecnica, the text; previous / next and the button sit
- *   in the fixed bottom bar (opera/OperaBar.astro).
+ *   "{nn} / {total} · {collezione}", title, "anno · misure" / tecnica, the text; previous / next and
+ *   the button sit in the fixed bottom bar (opera/OperaBar.astro).
  * - Search engines: VisualArtwork JSON-LD, the cover as Open Graph image, the text as description.
  */
 import BaseLayout from '../../layouts/BaseLayout.astro';
@@ -19,7 +20,8 @@ import OperaBar from '../../components/opera/OperaBar.astro';
 import PlainText from '../../components/PlainText.astro';
 import Firma from '../../components/Firma.astro';
 import { SITE, absoluteUrl, routes } from '../../components/lib/site';
-import { altText, getPublishedOpere, neighbours, operaDescription, operaPaintVar, type Opera } from '../../components/lib/opere';
+import { altText, getCollezioni, getPublishedOpere, neighbours, operaDescription, operaPaintVar, type Opera } from '../../components/lib/opere';
+import { groupBySerie, serieOf } from '../../components/lib/collezioni';
 import { fullImageUrl, socialImage } from '../../components/lib/images';
 import { artworkJsonLd } from '../../components/lib/structured-data';
 import { operaCounter } from '../../components/lib/opera';
@@ -42,7 +44,8 @@ const counter = operaCounter(
   published.findIndex(({ id }) => id === opera.id),
   published.length,
 );
-const series = data.collezione.trim();
+// The work's series (matched by slug, any spelling of its name) with the anchor of its group on Opere.
+const serie = serieOf(groupBySerie(published, await getCollezioni()).serie, opera.id);
 const hasText = data.testo.trim() !== '';
 const ask = routes.contattiOpera(opera.id);
 // A title over 40 characters (up to 120 are allowed) gets the next smaller size.
@@ -52,7 +55,11 @@ const description = operaDescription(data);
 const shareImage = await socialImage(data.immagini[0], altText(data));
 // Search engines get the full-size JPEGs (the viewer already publishes them, so nothing extra is built).
 const fullImages = await Promise.all(data.immagini.map((image) => fullImageUrl(image)));
-const jsonLd = artworkJsonLd(opera, { images: fullImages.map((url) => absoluteUrl(url)), description });
+const jsonLd = artworkJsonLd(opera, {
+  images: fullImages.map((url) => absoluteUrl(url)),
+  description,
+  serie: serie && { nome: serie.nome, url: absoluteUrl(routes.serie(serie.anchor)) },
+});
 ---
 
 <BaseLayout
@@ -77,11 +84,11 @@ const jsonLd = artworkJsonLd(opera, { images: fullImages.map((url) => absoluteUr
         <p class="opera__count">
           <span aria-hidden="true">{counter.text}</span><span class="visually-hidden">{counter.spoken}</span>
           {
-            series && (
+            serie && (
               <span class="opera__series">
                 <span aria-hidden="true"> · </span>
                 <span class="visually-hidden">, serie </span>
-                {series}
+                <a class="opera__series-link" href={routes.serie(serie.anchor)}>{serie.nome}</a>
               </span>
             )
           }
@@ -141,9 +148,17 @@ const jsonLd = artworkJsonLd(opera, { images: fullImages.map((url) => absoluteUr
     font: 500 13px/1 var(--tiz-font-voce);
   }
 
-  /* The series is shown from 640 px (frame 1g has only the number). */
-  .opera__series {
-    display: none;
+  /* The series links to its group on Opere (phones too: frame 1g predates collections). The padding
+     makes the 13–14 px line a 44 px target without moving anything (an inline box's vertical padding
+     takes no room). */
+  .opera__series-link {
+    padding-block: calc((var(--tiz-hit) - 1em) / 2);
+    text-decoration-color: var(--tiz-filo);
+    overflow-wrap: anywhere;
+  }
+
+  .opera__series-link:hover {
+    text-decoration-color: currentColor;
   }
 
   .opera__title {
@@ -212,10 +227,6 @@ const jsonLd = artworkJsonLd(opera, { images: fullImages.map((url) => absoluteUr
 
     .opera__count {
       font-size: var(--tiz-small);
-    }
-
-    .opera__series {
-      display: inline;
     }
 
     .opera__title {

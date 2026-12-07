@@ -4,6 +4,9 @@
  * - `opere`: one folder per artwork, src/content/opere/<slug>/opera.json + its photos.
  *   The entry id is the folder name (= the slug, = the URL).
  * - `profilo`: src/content/profilo/profilo.json (+ optional portrait), a single entry with id "profilo".
+ * - `collezioni`: src/content/collezioni/collezioni.json, a single entry with id "collezioni": the
+ *   collections (series) in their display order. The file may be missing: then the collection is
+ *   empty (no collections; works with a `collezione` are then "implicit" ones, CONTRACTS.md 4.4).
  *
  * The files are written by the admin (public/admin/). Objects are strict, so a typo in a key stops
  * the build with a clear message instead of publishing a broken page.
@@ -16,6 +19,7 @@ import { defineCollection, type SchemaContext } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
 import { PAINTS } from './components/lib/composition';
+import { slugify } from './components/lib/slug';
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SLUG_MAX = 60;
@@ -98,4 +102,30 @@ const profilo = defineCollection({
     }),
 });
 
-export const collections = { opere, profilo };
+/** No spaces at the start or end (rejected, not silently removed; same rule as the admin and the check). */
+const trimmed = (value: string) => value === value.trim();
+
+const collezioni = defineCollection({
+  loader: glob({ base: './src/content/collezioni', pattern: 'collezioni.json', generateId: () => 'collezioni' }),
+  schema: z.strictObject({
+    collezioni: z
+      .array(
+        z.strictObject({
+          // The link to the works: a work belongs here when its `collezione` has the slug of `nome`.
+          nome: z.string().min(1).max(120).refine(trimmed, { message: 'must not start or end with spaces' }),
+          // Free text («2023», «2022–2024»); "" = the site shows the years of the works.
+          periodo: text(40).refine(trimmed, { message: 'must not start or end with spaces' }),
+          testo: text(2000),
+          inHome: z.boolean(),
+        }),
+      )
+      .max(50)
+      // The slug of the name is the collection's anchor (/opere/#serie-<slug>): it must be unique.
+      .refine((list) => new Set(list.map((c) => slugify(c.nome))).size === list.length, {
+        message: 'two collections have names with the same slug (they differ only in capitals, accents or punctuation)',
+      }),
+    aggiornatoIl: isoUtc(),
+  }),
+});
+
+export const collections = { opere, profilo, collezioni };

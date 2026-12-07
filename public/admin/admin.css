@@ -496,6 +496,16 @@ code {
   box-shadow: 0 0 0 2px var(--accent);
 }
 
+/* «Collezione» of a work: the phone's own list of choices, drawn like the other fields (with its arrow) */
+select.input {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 44px;
+  background: var(--card) url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b5546' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9.5l6 6 6-6'/></svg>") no-repeat right 14px center / 20px 20px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
 /* grows with the text (ui.js autoGrow), so there is no box scrolling inside the page */
 textarea.input {
   min-height: 120px;
@@ -1192,6 +1202,92 @@ a.opera-row:active {
 .empty {
   padding: 40px 12px;
   text-align: center;
+  color: var(--muted);
+}
+
+/* ---------- collections ---------- */
+
+.collezioni-hint {
+  margin: 0 0 14px;
+}
+
+/* a name written only in the works («non ancora sistemata»): dashed, like the site's «filo» */
+.collezione-row.is-implicit {
+  border: 1.5px dashed var(--filo);
+  box-shadow: none;
+}
+
+.row-hint {
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--accent-dark);
+}
+
+.badge-home {
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+}
+
+/* «Cambia l’ordine»: the house beside a collection shown in home */
+.row-title > .row-home {
+  display: inline-block;
+  margin-left: 6px;
+  vertical-align: -2px;
+  color: var(--accent-dark);
+}
+
+.rename-note {
+  margin: 10px 0 0;
+}
+
+/* the works of a collection: small read-only tiles, tap = open the work */
+.work-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 14px 10px;
+}
+
+.work-tile {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.work-thumb {
+  aspect-ratio: 4 / 5;
+  border-radius: 8px;
+}
+
+.work-thumb img {
+  object-fit: cover;
+}
+
+.work-tile:active .work-thumb {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.work-title {
+  font-size: 14px;
+  line-height: 1.3;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.work-tile.is-hidden .work-thumb img {
+  opacity: 0.45;
+  filter: grayscale(0.7);
+}
+
+.work-tile.is-hidden .work-title {
   color: var(--muted);
 }
 

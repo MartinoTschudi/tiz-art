@@ -5,9 +5,12 @@ import { getCollection, getEntry, type CollectionEntry } from 'astro:content';
 import { SITE } from './site';
 import { heroSlots, paintName, paintVar, type PaintName } from './composition';
 import { neighbourIndexes } from './opera';
+import type { Collezione } from './collezioni';
 
 export type Opera = CollectionEntry<'opere'>;
 export type Profilo = CollectionEntry<'profilo'>;
+/** An entry of collezioni.json; how the pages group and show the series: lib/collezioni.ts. */
+export type { Collezione };
 
 /** `ordine` ascending; ties: newest `creataIl` first (CONTRACTS 4.1). */
 function byOrder(a: Opera, b: Opera): number {
@@ -39,23 +42,15 @@ export async function getProfilo(): Promise<Profilo['data']> {
   return entry.data;
 }
 
-export interface Gruppo {
-  /** Series name; "" for works without one. */
-  collezione: string;
-  opere: Opera[];
-}
-
-/** Groups works by series, in the order the series first appear (works keep their order). */
-export function groupByCollezione(opere: Opera[]): Gruppo[] {
-  const groups = new Map<string, Opera[]>();
-  for (const opera of opere) {
-    const key = opera.data.collezione.trim();
-    groups.set(key, [...(groups.get(key) ?? []), opera]);
-  }
-  // Works without a series go last.
-  return [...groups]
-    .map(([collezione, list]) => ({ collezione, opere: list }))
-    .sort((a, b) => Number(a.collezione === '') - Number(b.collezione === ''));
+/**
+ * The collections of src/content/collezioni/collezioni.json in their display order; [] when the file
+ * is missing (CONTRACTS 4.4: it is optional). Group the works with lib/collezioni.ts → groupBySerie:
+ *
+ *   const { serie, altre } = groupBySerie(await getPublishedOpere(), await getCollezioni());
+ */
+export async function getCollezioni(): Promise<Collezione[]> {
+  const entry = await getEntry('collezioni', 'collezioni');
+  return entry ? entry.data.collezioni : [];
 }
 
 /** Previous / next published work for the artwork page (wraps around; lib/opera.ts → neighbourIndexes). */
@@ -126,7 +121,7 @@ export function operaPaintVar(opera: Opera, published: readonly Opera[]): string
   return paintVar(operaPaint(opera, published));
 }
 
-/** A work in the plain shape the composition rules take (heroSlots, pickQuote, pickSeries). */
+/** A work in the plain shape the composition rules take (heroSlots, pickQuote, homeSections). */
 export interface ComposableOpera {
   id: string;
   w: number | null;
@@ -135,8 +130,6 @@ export interface ComposableOpera {
   ratio: number;
   featured: boolean;
   testo: string;
-  collezione: string;
-  anno: number | null;
   opera: Opera;
 }
 
@@ -147,8 +140,8 @@ export interface ComposableOpera {
  */
 export function composable(opere: readonly Opera[]): ComposableOpera[] {
   return opere.map((opera) => {
-    const { larghezza: w, altezza: h, immagini, inEvidenza, testo, collezione, anno } = opera.data;
+    const { larghezza: w, altezza: h, immagini, inEvidenza, testo } = opera.data;
     const ratio = w && h ? w / h : immagini[0].width / immagini[0].height;
-    return { id: opera.id, w, h, ratio, featured: inEvidenza, testo, collezione, anno, opera };
+    return { id: opera.id, w, h, ratio, featured: inEvidenza, testo, opera };
   });
 }

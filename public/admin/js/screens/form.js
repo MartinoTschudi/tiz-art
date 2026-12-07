@@ -1,8 +1,8 @@
 /**
  * "Nuova opera" / "Modifica opera": one scrolling form.
  *   (existing work: Sul sito — «Vedi sul sito», In evidenza, Visibile) · Foto (1–8, each new one with
- *   «Raddrizza» and «Colori più vivi») · Titolo · Anno · Misure · Tecnica · Collezione · Testo ·
- *   Colore della pennellata · (new work: In evidenza, Visibile)
+ *   «Raddrizza» and «Colori più vivi») · Titolo · Anno · Misure · Tecnica · Collezione (a choice among
+ *   the collections, made in «Collezioni») · Testo · Colore della pennellata · (new work: In evidenza, Visibile)
  * plus, when editing, "Vedi sul sito" and "Elimina opera".
  *
  * The form state is a "draft" object. For a new work the app keeps it in memory and in IndexedDB
@@ -11,7 +11,9 @@
  * reopened: a back swipe, a reload or an expired key never throws them away.
  */
 import { h, icon, topbar, stickyBar, confirmSheet, toast, progress, siteButton, autoGrow } from '../ui.js';
-import { MAX_IMMAGINI, LIMITS, COLORI, parseOperaForm, parseMisura, formatNumber, untitledName, isUntitledName } from '../model.js';
+import {
+  MAX_IMMAGINI, LIMITS, COLORI, parseOperaForm, parseMisura, formatNumber, untitledName, isUntitledName, findCollezione,
+} from '../model.js';
 import { workKey } from '../drafts.js';
 import { existingPhoto, readyPhoto, newPhoto, releasePhoto, toSavePhoto, photosReady, canStraighten, isStraightened, restoreWhole, hasColours, canSwitchColours, setColours } from '../photos.js';
 import { pickerButtons, photoMedia } from './photo-ui.js';
@@ -110,6 +112,34 @@ export function releaseDraft(draft) {
   draft.onPhotosChange = null;
 }
 
+/**
+ * What «Collezione» shows for a work's `collezione` (trimmed): the name of the collection of `list`
+ * it belongs to (the same slug, CONTRACTS.md 4.4), so «Noi, donna» shows «noi, DONNA.» selected and
+ * saving writes that name; a value that is no collection stays as it is.
+ */
+export function collezioneValue(list, current = '') {
+  const own = String(current ?? '').trim();
+  const found = own ? findCollezione(list, own) : null;
+  return found ? found.nome : own;
+}
+
+/**
+ * Choices of «Collezione»: «Nessuna» (''), then the collections in their order (defined and implicit,
+ * load().collezioni.list), then the work's own value when it is none of them, not even spelt
+ * differently (e.g. a draft written before its collection was deleted), so opening and saving a work
+ * never drops it by itself.
+ * @returns {Array<{value: string, label: string}>}
+ */
+export function collezioneChoices(list, current = '') {
+  const names = list.map((c) => c.nome);
+  const own = collezioneValue(list, current);
+  return [
+    { value: '', label: 'Nessuna' },
+    ...names.map((nome) => ({ value: nome, label: nome })),
+    ...(own && !names.includes(own) ? [{ value: own, label: own }] : []),
+  ];
+}
+
 /** Sorted distinct non-empty values of a field over all works (for the suggestions). */
 function suggestions(opere, key) {
   return [...new Set(opere.map((o) => (o.data[key] || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'it'));
@@ -124,6 +154,8 @@ function suggestions(opere, key) {
 export function renderForm(app, { opera, draft, restored = false }) {
   const isNew = !opera;
   const opere = app.state.data.opere;
+  /** The collections as loaded now (a reload while the form is open may change them). */
+  const collezioniList = () => (app.state.data && app.state.data.collezioni ? app.state.data.collezioni.list : []);
   const base = isNew ? null : opera.data.aggiornataIl; // the version this form started from
   // The title this work gets if she leaves «Titolo» empty: a work already called «Senza titolo n. N»
   // keeps its name, any other gets the next number (shown in the hint; store.saveOpera picks the
@@ -368,7 +400,18 @@ export function renderForm(app, { opera, draft, restored = false }) {
   const larghezza = textInput('larghezza', { inputmode: 'decimal', autocomplete: 'off', placeholder: 'es. 100' });
   const altezza = textInput('altezza', { inputmode: 'decimal', autocomplete: 'off', placeholder: 'es. 140' });
   const tecnica = textInput('tecnica', { list: 'list-tecnica', maxlength: String(LIMITS.tecnica), autocapitalize: 'sentences', placeholder: 'es. Acrilico su tela' });
-  const collezione = textInput('collezione', { list: 'list-collezione', maxlength: String(LIMITS.collezione), placeholder: 'es. noi, DONNA.' });
+  // A different spelling of a collection's name shows that collection (saving writes its name).
+  const collezioneNow = collezioneValue(collezioniList(), draft.fields.collezione);
+  const collezione = h(
+    'select',
+    { id: 'in-collezione', name: 'collezione', class: 'input', value: collezioneNow },
+    collezioneChoices(collezioniList(), collezioneNow).map((c) => h('option', { value: c.value }, c.label)),
+  );
+  collezione.addEventListener('change', () => {
+    draft.fields.collezione = collezione.value;
+    showError('collezione', '');
+    changed();
+  });
   const testo = h('textarea', { id: 'in-testo', name: 'testo', class: 'input', rows: '7', maxlength: String(LIMITS.testo), value: draft.fields.testo });
   autoGrow(testo);
   // shown only near the limit (the box stops typing there anyway)
@@ -462,7 +505,7 @@ export function renderForm(app, { opera, draft, restored = false }) {
     const first = FIELD_ORDER.find((n) => errors[n]);
     if (first) {
       sections[first].scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
-      const input = sections[first].querySelector('input:not([type=file]), textarea');
+      const input = sections[first].querySelector('input:not([type=file]), textarea, select');
       if (input) input.focus({ preventScroll: true });
       return null;
     }
@@ -474,7 +517,10 @@ export function renderForm(app, { opera, draft, restored = false }) {
     const { fields } = parseOperaForm(draft.fields, { untitled });
     if (!fields) return true;
     const d = opera.data;
-    const changedField = Object.keys(fields).some((k) => fields[k] !== d[k]);
+    // «Collezione»: another spelling of the same collection is no change (the select shows it as one).
+    const list = collezioniList();
+    const changedField = Object.keys(fields).some((k) =>
+      k === 'collezione' ? collezioneValue(list, fields[k]) !== collezioneValue(list, d[k]) : fields[k] !== d[k]);
     const refs = draft.photos.map((p) => (p.kind === 'existing' ? p.ref : p.key));
     return changedField || refs.join('|') !== d.immagini.join('|');
   }
@@ -502,10 +548,14 @@ export function renderForm(app, { opera, draft, restored = false }) {
   }
 
   async function save() {
-    const fields = validate();
-    if (!fields) return;
-    // An `outdated` file (e.g. saved before «Colore» existed) is rewritten even without a change.
-    if (!isNew && !isDirty() && !opera.outdated) return toast('Nessuna modifica da salvare.');
+    const parsed = validate();
+    if (!parsed) return;
+    // The collection is written with its own name, also when the work carried another spelling of it.
+    const fields = { ...parsed, collezione: collezioneValue(collezioniList(), parsed.collezione) };
+    const respelled = !isNew && fields.collezione !== opera.data.collezione;
+    // An `outdated` file (e.g. saved before «Colore» existed) or a respelled collection name is
+    // rewritten even without a change.
+    if (!isNew && !isDirty() && !opera.outdated && !respelled) return toast('Nessuna modifica da salvare.');
     // Empty title: store.saveOpera names the work «Senza titolo n. N» from the works at the commit.
     await runSave(String(draft.fields.titolo).trim() ? fields : { ...fields, titolo: '' });
   }
@@ -629,8 +679,7 @@ export function renderForm(app, { opera, draft, restored = false }) {
       misure,
       field('tecnica', 'Tecnica', tecnica, { optional: true, hint: 'Scrivi o scegli tra quelle già usate.' }),
       datalist('list-tecnica', suggestions(opere, 'tecnica')),
-      field('collezione', 'Collezione', collezione, { optional: true, hint: 'Il nome della serie. Scrivi o scegli tra quelle già usate. Se il quadro non fa parte di una serie, lascia vuoto.' }),
-      datalist('list-collezione', suggestions(opere, 'collezione')),
+      field('collezione', 'Collezione', collezione, { optional: true, hint: 'Le collezioni si creano e si cambiano in «Collezioni».' }),
       field('testo', 'Testo', testo, { optional: true, hint: 'Per andare a capo con un nuovo paragrafo lascia una riga vuota.', after: testoCount }),
       colorePicker(),
       isNew ? toggles : null,
