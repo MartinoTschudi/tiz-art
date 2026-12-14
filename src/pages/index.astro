@@ -4,16 +4,19 @@
  * per collection «In home», else "Le ultime opere"), the quote band and the large home footer. Which
  * works go where is decided by the composition rules (lib/composition.ts): heroSlots → pickQuote
  * (outside the hero) → homeSections (outside both; the series from lib/collezioni.ts → groupBySerie).
+ * At the very end, before the footer, one quiet «Scrivimi →» to the contact page (the only extra
+ * choice on the page). Title and description are site copy (lib/home.ts), not her bio.
  */
 import BaseLayout from '../layouts/BaseLayout.astro';
 import HomeHero from '../components/home/HomeHero.astro';
 import HomeQuote from '../components/home/HomeQuote.astro';
 import HomeSeries from '../components/home/HomeSeries.astro';
-import { SITE } from '../components/lib/site';
-import { composable, excerpt, getCollezioni, getProfilo, getPublishedOpere } from '../components/lib/opere';
+import { SITE, routes } from '../components/lib/site';
+import { composable, getCollezioni, getProfilo, getPublishedOpere } from '../components/lib/opere';
 import { heroSlots, homeSections, pickQuote } from '../components/lib/composition';
 import { groupBySerie } from '../components/lib/collezioni';
 import { personJsonLd } from '../components/lib/structured-data';
+import { homeDescription } from '../components/lib/home';
 
 const [published, profilo, collezioni] = await Promise.all([getPublishedOpere(), getProfilo(), getCollezioni()]);
 const works = composable(published);
@@ -32,12 +35,46 @@ const sections = homeSections(serie, works, [...heroIds, ...(quote ? [quote.id] 
 const hasSeries = sections.length > 0;
 const hasQuote = Boolean(quote && quoteOpera);
 
-// Motto and bio may both be empty (the admin allows it): never an empty meta description.
-const description = excerpt([profilo.motto, profilo.bio].filter(Boolean).join(' ') || `${SITE.nome} (${SITE.firma}), pittrice: opere su tela.`);
+// A written line that says who and where she is (search results), never empty.
+const description = homeDescription(SITE.nome, SITE.firma);
 ---
 
 <BaseLayout description={description} path="" jsonLd={[personJsonLd({ description: profilo.motto || undefined })]} footerVariant="home">
-  <HomeHero hero={hero} motto={profilo.motto} alone={!hasSeries && !hasQuote} />
+  <HomeHero hero={hero} motto={profilo.motto} />
   <HomeSeries sections={sections} total={published.length} />
   {quote && quoteOpera && <HomeQuote quote={quote} opera={quoteOpera} afterHero={!hasSeries} />}
+  <p class:list={['home-write container', hasSeries && !hasQuote && 'home-write--after-more']}>
+    <a class="tiz-marker" href={routes.contatti}>Scrivimi <span aria-hidden="true">→</span></a>
+  </p>
 </BaseLayout>
+
+<style>
+  /* The last word of the page: one quiet marker link to the contact page, as «Tutte le opere →». */
+  .home-write {
+    padding-block: var(--tiz-s6) 64px;
+  }
+
+  /* Right under «Tutte le {n} opere →» (no quote band): that link already leaves the air above. */
+  .home-write--after-more {
+    margin-top: -40px;
+    padding-top: 0;
+  }
+
+  @media (min-width: 640px) {
+    .home-write {
+      display: flex;
+      justify-content: center;
+      padding-block: 72px 96px;
+    }
+
+    .home-write--after-more {
+      margin-top: -72px;
+      padding-top: 0;
+    }
+
+    .home-write .tiz-marker {
+      padding-inline: var(--tiz-s1);
+      font-size: 19px;
+    }
+  }
+</style>

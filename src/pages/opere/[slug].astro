@@ -3,8 +3,9 @@
  * One artwork (frames 1f desktop, 1g phone). Only published works get a page.
  *
  * - ≥ 1024: "← Tutte le opere"; grid `minmax(0,1fr) 400px`, gap 64: the stage (ArtworkGallery) and
- *   the column "{nn} / {total} · {collezione}", title, Anno / Misure / Tecnica, her text + her signature (assets/firma.svg)
- *   (no block at all when the text is empty), "Chiedi di quest’opera →"; then previous / next.
+ *   the column "{nn} / {total} · {collezione}", title, Anno / Misure / Tecnica, "Chiedi di quest’opera →"
+ *   (under the facts, so it stays next to the painting however long the text is), her text + her
+ *   signature (assets/firma.svg; no block at all when the text is empty); then previous / next.
  *   The series name links to its group on Opere (`/opere/#serie-<slug>`, lib/collezioni.ts).
  * - 640–1023: the same, stacked.
  * - < 640: the header shows "← Opere" + TIZ (BaseLayout headerBack); the painting in a 440 px box,
@@ -95,6 +96,11 @@ const jsonLd = artworkJsonLd(opera, {
         </p>
         <h1 class:list={['opera__title', longTitle && 'opera__title--long']}>{data.titolo}</h1>
         <ArtworkFacts data={data} />
+        {/* From 640 px the main action sits under the facts, next to the painting (Fitts): never below a
+            long text. Phones have it in the fixed bar (OperaBar) instead. */}
+        <p class="opera__ask">
+          <a class="tiz-btn" href={ask}><span>Chiedi di quest’opera <span aria-hidden="true">→</span></span></a>
+        </p>
         {
           hasText && (
             <div class="opera__text">
@@ -105,9 +111,6 @@ const jsonLd = artworkJsonLd(opera, {
             </div>
           )
         }
-        <p class="opera__ask">
-          <a class="tiz-btn" href={ask}><span>Chiedi di quest’opera <span aria-hidden="true">→</span></span></a>
-        </p>
       </div>
     </div>
 

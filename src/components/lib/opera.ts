@@ -1,7 +1,8 @@
 /**
  * Layout rules of the artwork page (/opere/<slug>/, frames 1f desktop and 1g phone): the counter
  * line and the `sizes` of the stage and thumbnail images, computed from the same numbers as the CSS
- * of ArtworkGallery.astro and ArtworkPager.astro (keep them in step).
+ * of ArtworkGallery.astro and ArtworkPager.astro (keep them in step), and the rubber band of the
+ * full-screen viewer's gestures (image-viewer.ts).
  *
  * Pure functions on plain data: no `astro:*` imports and only erasable TypeScript, so
  * `scripts/test/opera.test.mjs` imports this file directly through Node's type stripping.
@@ -119,4 +120,18 @@ export interface Counter {
 export function operaCounter(index: number, total: number): Counter {
   const n = Math.max(0, index) + 1;
   return { text: `${String(n).padStart(2, '0')} / ${total}`, spoken: `Opera ${n} di ${total}` };
+}
+
+/** Share of a gesture past its limit that the viewer still follows (pan, single photo, pinch). */
+export const RUBBER = 0.3;
+
+/**
+ * Rubber band: a value inside [min, max] is kept as is; past a limit only `factor` of the overshoot is
+ * followed, so the painting resists and springs back on release instead of hitting a hard stop.
+ * rubberBand(130, -100, 100) → 109; rubberBand(-130, -100, 100) → −109.
+ */
+export function rubberBand(value: number, min: number, max: number, factor: number = RUBBER): number {
+  if (value > max) return max + (value - max) * factor;
+  if (value < min) return min + (value - min) * factor;
+  return value;
 }

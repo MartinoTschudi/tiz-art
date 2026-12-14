@@ -5,6 +5,7 @@ import { getCollection, getEntry, type CollectionEntry } from 'astro:content';
 import { SITE } from './site';
 import { heroSlots, paintName, paintVar, type PaintName } from './composition';
 import { neighbourIndexes } from './opera';
+import { artworkAlt, operaByLine } from './home';
 import type { Collezione } from './collezioni';
 
 export type Opera = CollectionEntry<'opere'>;
@@ -72,11 +73,12 @@ export function formatDimensions({ larghezza, altezza }: Opera['data']): string 
   return `${numberFormat.format(larghezza)}\u00a0×\u00a0${numberFormat.format(altezza)}\u00a0cm`;
 }
 
-/** «Titolo», Tiziana Tschudi Belloli, 2023 (+ ", dettaglio N" for the extra photos). */
+/**
+ * «Titolo», acrilico su tela, Tiziana Tschudi Belloli, 2023 (the technique only when set; + ", dettaglio
+ * N" for the extra photos). The rule itself: lib/home.ts → artworkAlt.
+ */
 export function altText(data: Opera['data'], imageIndex = 0): string {
-  const parts = [`«${data.titolo}»`, SITE.nome, data.anno].filter(Boolean);
-  if (imageIndex > 0) parts.push(`dettaglio ${imageIndex}`);
-  return parts.join(', ');
+  return artworkAlt(data, SITE.nome, imageIndex);
 }
 
 /**
@@ -100,11 +102,14 @@ export function excerpt(text: string, max = 155): string {
   return `${atWord.replace(/[\s,;:.–—-]+$/, '')}…`;
 }
 
-/** Meta description of an artwork: its text, or a factual sentence when the text is empty. */
+/**
+ * Meta description of an artwork: its text, or, when the text is empty, a factual sentence that names
+ * her as a painter: «Mucca», 2026. Un’opera della pittrice Tiziana Tschudi Belloli, Lostallo.
+ */
 export function operaDescription(data: Opera['data']): string {
   if (data.testo.trim()) return excerpt(data.testo);
-  const facts = [data.anno, data.tecnica.toLowerCase(), formatDimensions(data)].filter(Boolean).join(', ');
-  return excerpt(`«${data.titolo}»${facts ? `, ${facts}` : ''}. Un’opera di ${SITE.nome}.`);
+  const facts = [data.anno, data.tecnica.trim().toLowerCase(), formatDimensions(data)].filter(Boolean).join(', ');
+  return excerpt(`«${data.titolo}»${facts ? `, ${facts}` : ''}. ${operaByLine(SITE.nome)}`);
 }
 
 /**

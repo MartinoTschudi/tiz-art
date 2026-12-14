@@ -59,10 +59,10 @@ scripts/admin-setup.mjs          admin agent (CLI alternative to the setup page)
 scripts/dev/admin-dev.mjs        admin agent (`npm run admin:dev`: local mock GitHub API, section 7.6)
 scripts/check-content.mjs        infra agent (`npm run check:content`, validates section 4)
 scripts/test/admin-*.test.mjs    admin agent       scripts/test/content-*.test.mjs   infra agent
-scripts/test/{composition,home,opera,chi,film,contatti,design-sync}.test.mjs   site agent (the site's design rules; `film` also checks the committed film)
+scripts/test/{composition,home,opera,chi,film,contatti,collezioni,footer,design-sync}.test.mjs   site agent (the site's design rules; `film` also checks the committed film)
 scripts/dev/make-mano-font.py, src/assets/fonts/   site agent (the self-hosted fonts, docs/DESIGN-HANDOFF.md §4)
 scripts/test/fixtures/repo/      admin agent (small committed copy of src/content for the tests, section 8)
-scripts/dev/site-icons.mjs       site agent (writes favicon.svg, favicon-32.png / apple-touch-icon.png from src/assets/firma.svg)
+scripts/dev/site-icons.mjs       site agent (writes favicon.svg, favicon-32.png, favicon.ico / apple-touch-icon.png from src/assets/firma.svg)
 src/assets/firma.svg, scripts/dev/firma/   site agent (her signature, the site's logo, and the scripts that trace it from her paint)
 .github/workflows/deploy.yml     infra agent
 docs/DESIGN-HANDOFF.md           site agent
@@ -206,16 +206,18 @@ package.json, CONTRACTS.md       fixed — do not edit (report needed changes in
 
 | path | content |
 |---|---|
-| `/` | **Hero composition**: the motto (last word in rosso; the artist's name when the motto is empty) and up to 3 works = the first 3 published `inEvidenza` works in display order, filled up with the first published works not already picked when fewer than 3. Slots by aspect ratio: the most square → large (ties: larger canvas, then display order), the tallest of the rest → narrow, the other → small; the handwritten note "{titolo}, {anno}" under the large one; the intro paragraph with "Guarda le opere →". Below 1024 px: motto → the large work → paragraph. Then the **series sections**: one per collection with `inHome` (4.4), in the collections' order, each with its name and its period in her hand (its `periodo`, else the years of its published works), the first paragraph of its `testo` (cut at a word with "…" over 200 chars), up to 5 of its published works that are not in the hero or the quote, and "Tutta la serie →" → `/opere/#serie-<slug>`; a collection with no such work left is skipped. None → one "Le ultime opere" section with the first 5 published works outside hero and quote. "Tutte le {n} opere →" once, after the last section. Then the **quote band**: the first sentence (20–140 chars) of a published work's text outside the hero, searched from the last work in display order backwards, with that painting; hidden when there is none; the attribution links to the work. Then the large home footer. No bio teaser, no contact call-to-action |
-| `/opere/` | All published works hung at real relative scale ("{n} tele, appese come nello studio"; "1 tela"; always every work). With at least one series: the works grouped by collection (4.4: the defined ones in the file's order, then the implicit ones; only those with a published work), each group a `<section id="serie-<slug>">` (unique: one group per slug, 4.4) under a small, quiet heading "{nome} · {period}" (id `titolo-<section id>`, never equal to a section's id; period as on the home page; omitted when empty) and its `testo` as plain-text paragraphs; then "Altre opere" (`#altre-opere`) with every work without a collection. Works keep their display order (`ordine`) inside a group. Without any series: ONE list in display order, no headings. No filtering |
-| `/opere/<slug>/` | the cover on a stage with the work's brushstroke behind it (whole painting); with 2 or more photos all of them as thumbnails under it, the one on the stage marked (tap = swap the stage image; without JS a link to the full-size JPEG); tap on the stage = full-screen viewer with zoom, keyboard + swipe; "{nn} / {total} · {collezione}" (series part omitted when empty; the name is the collection's `nome` (4.4: a different spelling in the work shows the defined name) and links to `/opere/#serie-<slug>`, phones included), title, `<dl>` Anno / Misure / Tecnica (empty ones skipped), her text + her signature (the block is omitted when the text is empty), "Chiedi di quest’opera →" → `/contatti/?opera=<slug>`, previous/next work (wrapping around; with two published works only the other one, as next on the first and previous on the second). Phone: a fixed bottom bar with ← · the button · → |
-| `/chi-sono/` | `profilo.ritratto` (4:5 crop allowed here only: it is a photo, not a painting) with an ocra brushstroke and the note "nello studio"; without a portrait the first hero painting, uncropped, captioned «titolo», anno. Name, motto (last word in rosso), bio (`profilo.bio`, plain text), "Vedi le opere" and "Scrivimi →". Under it, as a block of its own: the exhibition «noi, DONNA.» (2023) with its film (5.6) |
+| `/` | **Hero composition**: the motto (last word in rosso; the artist's name when the motto is empty), under it one plain line of site copy «Pittrice. Vivo e dipingo a Lostallo, nel Moesano.» (town and region only, never a street), and up to 3 works = the first 3 published `inEvidenza` works in display order, filled up with the first published works not already picked when fewer than 3. Slots by aspect ratio: the most square → large (ties: larger canvas, then display order), the tallest of the rest → narrow, the other → small; the handwritten note "{titolo}, {anno}" under the large one; the intro paragraph with "Guarda le opere →". Below 1024 px: motto → its line → the large work → paragraph. The large work is visible from the first frame (it is the page's largest paint). Then the **series sections**: one per collection with `inHome` (4.4), in the collections' order, each with its name and its period in her hand (its `periodo`, else the years of its published works), the first paragraph of its `testo` (cut at a word with "…" over 200 chars), up to 5 of its published works that are not in the hero or the quote, and "Tutta la serie →" → `/opere/#serie-<slug>`; a collection with no such work left is skipped. None → one "Le ultime opere" section with the first 5 published works outside hero and quote. "Tutte le {n} opere →" once, after the last section. Then the **quote band**: the first sentence (20–140 chars) of a published work's text outside the hero, searched from the last work in display order backwards, with that painting; hidden when there is none; the attribution links to the work. Then, as the page's last word before the footer, one quiet marker link "Scrivimi →" → `/contatti/` (the only contact call on the page). Then the large home footer. No bio teaser |
+| `/opere/` | All published works hung at real relative scale ("{n} tele, appese come nello studio"; "1 tela"; always every work). With at least one series: the works grouped by collection (4.4: the defined ones in the file's order, then the implicit ones; only those with a published work), each group a `<section id="serie-<slug>">` (unique: one group per slug, 4.4) under a small, quiet heading "{nome} · {period}" (id `titolo-<section id>`, never equal to a section's id; period as on the home page; omitted when empty) and its `testo` as plain-text paragraphs; then "Altre opere" (`#altre-opere`) with every work without a collection. Works keep their display order (`ordine`) inside a group. Without any series: ONE list in display order, no headings. No filtering. After the last work one line "Un quadro ti ha parlato? Scrivimi →" (the marker link → `/contatti/`; not shown without published works) |
+| `/opere/<slug>/` | the cover on a stage with the work's brushstroke behind it (whole painting); with 2 or more photos all of them as thumbnails under it, the one on the stage marked (tap = swap the stage image; without JS a link to the full-size JPEG); tap on the stage = full-screen viewer with zoom, keyboard + swipe (the painting grows from its place into the viewer and back where the browser can; otherwise it simply opens and closes); "{nn} / {total} · {collezione}" (series part omitted when empty; the name is the collection's `nome` (4.4: a different spelling in the work shows the defined name) and links to `/opere/#serie-<slug>`, phones included), title, `<dl>` Anno / Misure / Tecnica (empty ones skipped), right under them "Chiedi di quest’opera →" → `/contatti/?opera=<slug>`, then her text + her signature (the block is omitted when the text is empty), previous/next work (wrapping around; with two published works only the other one, as next on the first and previous on the second). Phone: a fixed bottom bar with ← · the button · → |
+| `/chi-sono/` | `profilo.ritratto` (4:5 crop allowed here only: it is a photo, not a painting) with an ocra brushstroke and the note "nello studio"; without a portrait the first hero painting, uncropped, captioned «titolo», anno. Name, motto (last word in rosso), bio (`profilo.bio`, plain text), then "Scrivimi" (the main button → `/contatti/`) and "Vedi le opere →" (the marker link). Under it, as a block of its own: the exhibition «noi, DONNA.» (2023) with its film (5.6) |
 | `/contatti/` | contact form (5.4) |
 | `/contatti/grazie/` | the form's success page for visitors without JS (5.4); `noindex`, not in the sitemap |
+| `/privacy/` | the privacy note of the contact form, in Italian (what the form sends, that Web3Forms delivers it by e-mail and may process it abroad, what she does with it); linked from the note under the form and from both footers. A normal page: indexable, in the sitemap. Like every page, no e-mail, phone or address |
 | `/404.html` | Italian 404: "Qui la tela è ancora bianca.", "Guarda le opere →" and "Torna alla home" |
 | old WordPress paths | static redirect pages from `sito.json` `redirectVecchioSito` (meta refresh + canonical, noindex); a target artwork that is hidden or deleted redirects to `/opere/` instead |
 | `/admin/anteprime.json` | section 6 |
-| `/sitemap-index.xml`, `/robots.txt` | sitemap of public pages only (not `/contatti/grazie/`); robots allows all except `/admin/` (preview: disallow all) |
+| `/sitemap-index.xml`, `/robots.txt` | sitemap of public pages only (not `/contatti/grazie/`; `/privacy/` included); robots allows all except `/admin/` (preview: disallow all) |
+| `/favicon.ico` | the classic icon (her signature, as `favicon.svg` / `favicon-32.png`) for browsers and crawlers that ask for it without reading the page; under the base path like every file |
 
 Header: her signature (the «TiZ» she paints on her canvases, drawn from her paint: `src/assets/firma.svg`;
 an image named "TIZ") + name → home; nav Opere · Chi sono · Contatti with the marker on the current section:
@@ -224,9 +226,10 @@ an image named "TIZ") + name → home; nav Opere · Chi sono · Contatti with th
 three links show as a row.
 Footer: her signature and "© {year} Tiziana Tschudi Belloli"; the home page has a larger footer with the motto, the
 nav Opere · Chi sono · Scrivimi (= Contatti) and "© {year} Tiziana Tschudi Belloli · tiz-art.ch".
-Both © lines end with " · Accedi": Tiziana's way into the admin (`routes.admin` = `/admin/`, base path included,
-`rel="nofollow"`), small and quieter than the © text (terra-2 mixed 80 % with lino, ≥ 3:1), underlined only on
-hover / focus, with the visible focus ring and a 44 px high touch target that does not change the footer's layout
+Both © lines end with " · Privacy · Accedi": the privacy page (`routes.privacy`) and Tiziana's way into the admin (`routes.admin` = `/admin/`, base path included,
+`rel="nofollow"`), small, in `--tiz-terra-2` (≈ 5.9:1 on lino: WCAG AA for small text), underlined only on
+hover / focus, with the visible focus ring and each a 44 px high touch target (4 px wider each side, so the two
+never overlap) that does not change the footer's layout
 and never covers the nav above it (on the wide home footer it grows only downward).
 It is a link, not a page: `/admin/` stays out of the sitemap and robots.txt disallows it.
 **No address, phone, e-mail or social links anywhere.**
@@ -234,14 +237,23 @@ It is a link, not a page: `/admin/` stays out of the sitemap and robots.txt disa
 ### 5.2 Images
 Use `astro:assets` (`<Picture>`/`getImage`) with AVIF + WebP + responsive widths. Never ship the
 original file at all: the full-screen viewer's largest size (and the no-JS link / JSON-LD image) is a full-size JPEG rendition generated at build time (Astro deletes originals it considers unreferenced, per emitted file name, so linking originals breaks when two photos are byte-identical). Covers on
-listing pages keep the painting's real aspect ratio (no cropping of art). Alt text: `«Titolo», Tiziana
-Tschudi Belloli, anno` (+ "dettaglio N" for extra images).
+listing pages keep the painting's real aspect ratio (no cropping of art). Alt text: `«Titolo», tecnica, Tiziana
+Tschudi Belloli, anno`, e.g. «Guardami!», acrilico su tela, Tiziana Tschudi Belloli, 2023: the technique in
+lower case and only when set, the year only when known (without a technique: «Mucca», Tiziana Tschudi
+Belloli, 2026); extra images end with ", dettaglio N".
 
 ### 5.3 SEO
-Per page `<title>` ("Titolo — Tiziana Tschudi Belloli"; home: "Tiziana Tschudi Belloli — TIZ"),
-meta description (from text, ≤ 155 chars), canonical, Open Graph + Twitter card (cover image
-inside a 1200 × 1200 box, JPEG quality 75, never cropped), `lang="it"`, JSON-LD (`Person` on home/chi-sono, `VisualArtwork` on artwork pages with
-`artMedium`, `width`/`height` in cm, `dateCreated`, `image`, `creator`; on chi-sono also a `VideoObject` for the film (5.6), next to the
+Per page `<title>` ("Titolo — Tiziana Tschudi Belloli"; home: "Tiziana Tschudi Belloli (TIZ), pittrice a
+Lostallo"; Chi sono: "Chi sono: la pittrice Tiziana Tschudi Belloli"; about 60 chars at most), meta description
+(≤ 155 chars; from the text on artwork pages and Chi sono; an artwork without text: «Mucca», 2026. Un’opera della
+pittrice Tiziana Tschudi Belloli, Lostallo.; home and Opere: written site copy that names her as pittrice in
+Lostallo, nel Moesano, and acrilico e olio, never an excerpt of her bio; `lib/home.ts`), canonical, Open Graph + Twitter card (cover image
+inside a 1200 × 1200 box, JPEG quality 75, never cropped), `lang="it"`, JSON-LD on every page: a `WebSite` (`name`, `url`, `inLanguage` "it-CH", `publisher` = the
+Person's `@id`) and the `Person` (`jobTitle` "Pittrice", `knowsAbout` Pittura / Pittura acrilica / Pittura a olio,
+`homeLocation` a `Place` Lostallo with a `PostalAddress` of `addressLocality` Lostallo, `addressRegion` GR,
+`addressCountry` CH: never a street; no `sameAs`, the site links no profile; on home and Chi sono with a
+`description`, on Chi sono with the portrait as `image`); `VisualArtwork` on artwork pages with
+`artMedium`, `width`/`height` in cm, `dateCreated`, `image`, `creator` (the Person by `@id`); on chi-sono also a `VideoObject` for the film (5.6), next to the
 `Person`: `name`, `description`, `thumbnailUrl` (a JPEG of the poster) and `contentUrl` (the MP4) as absolute URLs,
 `encodingFormat` ("video/mp4"), `duration` (ISO 8601, "PT6M38S"), `uploadDate`, `inLanguage`; no author).
 
@@ -269,8 +281,9 @@ ancora" to bring back an empty form.
 (base path included); Web3Forms then sends the visitor to that page, which shows the success design.
 The honeypot is part of that POST (Web3Forms rejects a submission with `botcheck` filled).
 
-If `web3formsAccessKey` is empty the page still renders the form, but submit shows "Il modulo non è
-ancora attivo" and the build prints a warning.
+If `web3formsAccessKey` is empty the page still renders the form, with the note "Il modulo non è ancora
+attivo" above the fields (with and without JS, so visitors know before they type) and the button disabled;
+the build prints a warning. The site offers no other contact. The note under the button links to `/privacy/`.
 
 ### 5.5 Quality bar
 Semantic HTML, keyboard accessible, visible focus, `prefers-reduced-motion` respected, works without

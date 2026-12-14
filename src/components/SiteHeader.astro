@@ -8,7 +8,12 @@
  * - ≥ 640 px: the nav on the right.
  * - < 640 px with JS: a "Menu" button opens a full-screen lino overlay (ocra stroke, big links, the
  *   motto). Esc, the button ("Chiudi") or a link closes it; focus stays inside while it is open, the
- *   rest of the page is inert and does not scroll, focus returns to the button.
+ *   rest of the page is inert and does not scroll, focus returns to the button. A control used many
+ *   times per visit, so its motion is short (tokens: --tiz-dur-menu-*, --tiz-menu-*): the links settle
+ *   within about 340 ms, closing fades the overlay out in 150 ms (it stays displayed until the fade
+ *   ends; at once with reduced motion, on resize past 640 px and on pagehide), and the button's label
+ *   crossfades "Menu" / "Chiudi" with a short blur (both words sit in one cell, the hidden one is
+ *   aria-hidden, so the button's name is always the visible word and its width never jumps).
  * - < 640 px without JS (or when this script fails, see BaseLayout): no button; the three links form
  *   a compact row under "TIZ".
  * - `back` (phone only, e.g. the Opera page, frame 1g): a "← …" link on the left and "TIZ" on the
@@ -56,7 +61,8 @@ const motto = splitLastWord((await getProfilo()).motto);
     {
       !back && (
         <button class="tiz-header__toggle" type="button" aria-expanded="false" aria-controls="tiz-menu" data-menu-toggle>
-          Menu
+          <span class="tiz-header__label" data-menu-label="closed">Menu</span>
+          <span class="tiz-header__label" data-menu-label="open" aria-hidden="true">Chiudi</span>
         </button>
       )
     }
@@ -96,20 +102,49 @@ const motto = splitLastWord((await getProfilo()).motto);
 
   if (header && toggle && menu) {
     const desktop = window.matchMedia('(min-width: 640px)');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const labels = [...toggle.querySelectorAll<HTMLElement>('[data-menu-label]')];
     let open = false;
     let madeInert: HTMLElement[] = [];
+    let closing = 0;
+
+    /** The close fade in ms, from --tiz-dur-menu-close ("150ms"); 0 with reduced motion. */
+    const closeFadeMs = () => {
+      if (reducedMotion.matches) return 0;
+      const value = getComputedStyle(document.documentElement).getPropertyValue('--tiz-dur-menu-close').trim();
+      const ms = value.endsWith('ms') ? parseFloat(value) : parseFloat(value) * 1000;
+      return Number.isFinite(ms) ? ms : 0;
+    };
+
+    // The overlay leaves the screen (and the page may scroll again) only once the fade has ended.
+    const finishClose = () => {
+      window.clearTimeout(closing);
+      closing = 0;
+      header.classList.remove('is-open', 'is-closing');
+      menu.inert = false;
+      document.documentElement.classList.remove('tiz-menu-open');
+    };
 
     const focusables = () =>
       [...header.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')].filter((el) => el.getClientRects().length > 0);
 
-    const setOpen = (next: boolean, returnFocus = true) => {
-      if (next === open) return;
+    const setOpen = (next: boolean, returnFocus = true, instant = false) => {
+      if (next === open) {
+        // Already closed but still fading: cut the fade short.
+        if (!next && instant && closing) finishClose();
+        return;
+      }
       open = next;
-      header.classList.toggle('is-open', open);
       toggle.setAttribute('aria-expanded', String(open));
-      toggle.textContent = open ? 'Chiudi' : 'Menu';
-      document.documentElement.classList.toggle('tiz-menu-open', open);
+      // The visible word is the button's name; the CSS crossfades the two (keyed on aria-expanded).
+      for (const label of labels) {
+        if ((label.dataset.menuLabel === 'open') === open) label.removeAttribute('aria-hidden');
+        else label.setAttribute('aria-hidden', 'true');
+      }
       if (open) {
+        finishClose();
+        header.classList.add('is-open');
+        document.documentElement.classList.add('tiz-menu-open');
         madeInert = [...document.body.children].filter(
           (el): el is HTMLElement => el instanceof HTMLElement && el !== header && !(el instanceof HTMLScriptElement) && !el.inert,
         );
@@ -117,6 +152,15 @@ const motto = splitLastWord((await getProfilo()).motto);
       } else {
         madeInert.forEach((el) => (el.inert = false));
         madeInert = [];
+        const fade = instant ? 0 : closeFadeMs();
+        if (fade > 0) {
+          header.classList.add('is-closing');
+          // Fading out it is still on screen: no taps or focus land on it meanwhile.
+          menu.inert = true;
+          closing = window.setTimeout(finishClose, fade);
+        } else {
+          finishClose();
+        }
         if (returnFocus) toggle.focus();
       }
     };
@@ -156,9 +200,9 @@ const motto = splitLastWord((await getProfilo()).motto);
 
     // Growing past the phone layout, or leaving the page (back/forward cache), closes it.
     desktop.addEventListener('change', (event) => {
-      if (event.matches) setOpen(false, false);
+      if (event.matches) setOpen(false, false, true);
     });
-    window.addEventListener('pagehide', () => setOpen(false, false));
+    window.addEventListener('pagehide', () => setOpen(false, false, true));
   }
   // Read by BaseLayout's head script: without this flag the page falls back to the row of links.
   document.documentElement.dataset.menu = 'ready';
@@ -211,6 +255,7 @@ const motto = splitLastWord((await getProfilo()).motto);
   .tiz-header__toggle {
     display: none;
     align-items: center;
+    justify-items: center;
     height: var(--tiz-hit);
     padding: 0 18px;
     border: 0;
@@ -218,6 +263,21 @@ const motto = splitLastWord((await getProfilo()).motto);
     background: var(--tiz-terra);
     color: var(--tiz-lino);
     font: 600 15px/1 var(--tiz-font-voce);
+  }
+
+  /* "Menu" and "Chiudi" share one cell: the button keeps the width of the longer word, and the swap is
+     a crossfade with a short blur (no hard text cut). */
+  .tiz-header__label {
+    grid-area: 1 / 1;
+    transition:
+      opacity var(--tiz-dur-menu-label) var(--tiz-ease-settle),
+      filter var(--tiz-dur-menu-label) var(--tiz-ease-settle);
+  }
+
+  .tiz-header__toggle[aria-expanded='true'] [data-menu-label='closed'],
+  .tiz-header__toggle:not([aria-expanded='true']) [data-menu-label='open'] {
+    opacity: 0;
+    filter: blur(3px);
   }
 
   .tiz-menu :global(.tiz-menu__stroke),
@@ -279,7 +339,7 @@ const motto = splitLastWord((await getProfilo()).motto);
 
     /* With JS: the Menu button; the links live in the overlay. */
     :global(.js) .tiz-header__toggle {
-      display: inline-flex;
+      display: inline-grid;
     }
 
     :global(.js) .tiz-menu {
@@ -321,6 +381,13 @@ const motto = splitLastWord((await getProfilo()).motto);
       padding: var(--tiz-s8) max(var(--tiz-gutter), env(safe-area-inset-right)) max(var(--tiz-s6), env(safe-area-inset-bottom))
         max(var(--tiz-gutter), env(safe-area-inset-left));
       background: var(--tiz-linen), var(--tiz-lino);
+    }
+
+    /* Closing: the overlay fades out, still displayed, then the script drops .is-open. */
+    :global(.js) .tiz-header.is-closing .tiz-menu {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--tiz-dur-menu-close) ease-out;
     }
 
     .tiz-header.is-open :global(.tiz-menu__stroke) {

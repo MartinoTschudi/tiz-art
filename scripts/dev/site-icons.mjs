@@ -1,16 +1,19 @@
 #!/usr/bin/env node
 /**
  * Builds the public site's icons from her signature, src/assets/firma.svg (run after changing that
- * drawing or the colours --tiz-lino / --tiz-rosso; the three files are committed):
+ * drawing or the colours --tiz-lino / --tiz-rosso; the four files are committed):
  *   node scripts/dev/site-icons.mjs [--out <folder>]
  *
  *   favicon.svg            the signature in rosso on a rounded lino tile (64 × 64)
  *   favicon-32.png         32 × 32   browsers that do not use the SVG favicon
+ *   favicon.ico            the same 32 × 32 PNG in an ICO container, for clients that ask for
+ *                          /favicon.ico by themselves (crawlers, old browsers, feed readers)
  *   apple-touch-icon.png   180 × 180 iPhone "Aggiungi alla schermata Home" (opaque: iOS rounds it)
  *
  * The colours are read from src/styles/tokens.css, the drawing from src/assets/firma.svg, so the
  * icons cannot drift from the site (scripts/test/design-sync.test.mjs compares the committed
- * favicon.svg with what this script would write).
+ * favicon.svg with what this script would write, and checks that favicon.ico carries exactly the bytes
+ * of favicon-32.png).
  * --out writes the files somewhere else (to compare them before replacing the committed ones).
  */
 import sharp from 'sharp';
@@ -60,6 +63,28 @@ export function faviconSvg(firma, { lino, rosso }) {
 `;
 }
 
+/**
+ * An ICO file holding one PNG image (allowed since Windows Vista and read by every browser): the
+ * 6-byte ICONDIR, one 16-byte ICONDIRENTRY, then the PNG bytes unchanged. sharp cannot write ICO.
+ * `size` is the PNG's side in px (1–256; 256 is stored as 0, as the format wants).
+ */
+export function icoFromPng(png, size) {
+  if (!Number.isInteger(size) || size < 1 || size > 256) throw new Error(`ICO: size ${size} must be 1–256`);
+  const header = Buffer.alloc(6 + 16);
+  header.writeUInt16LE(0, 0); // reserved
+  header.writeUInt16LE(1, 2); // type: icon
+  header.writeUInt16LE(1, 4); // one image
+  header.writeUInt8(size % 256, 6); // width
+  header.writeUInt8(size % 256, 7); // height
+  header.writeUInt8(0, 8); // no palette
+  header.writeUInt8(0, 9); // reserved
+  header.writeUInt16LE(1, 10); // colour planes
+  header.writeUInt16LE(32, 12); // bits per pixel
+  header.writeUInt32LE(png.length, 14); // image size
+  header.writeUInt32LE(header.length, 18); // image offset
+  return Buffer.concat([header, png]);
+}
+
 /** favicon.svg as this script writes it from the files in the repository. */
 export async function currentFaviconSvg() {
   const [firma, tokens] = await Promise.all([
@@ -84,9 +109,11 @@ async function main() {
   const source = Buffer.from(svg);
   await mkdir(out, { recursive: true });
   await writeFile(path.join(out, 'favicon.svg'), svg);
-  await sharp(source, { density: 300 }).resize(32, 32).png().toFile(path.join(out, 'favicon-32.png'));
+  const png32 = await sharp(source, { density: 300 }).resize(32, 32).png().toBuffer();
+  await writeFile(path.join(out, 'favicon-32.png'), png32);
+  await writeFile(path.join(out, 'favicon.ico'), icoFromPng(png32, 32));
   await sharp(source, { density: 600 }).resize(180, 180).flatten({ background: lino }).png().toFile(path.join(out, 'apple-touch-icon.png'));
-  console.log(`favicon.svg, favicon-32.png and apple-touch-icon.png written to ${out} (background ${lino})`);
+  console.log(`favicon.svg, favicon-32.png, favicon.ico and apple-touch-icon.png written to ${out} (background ${lino})`);
 }
 
 // Only when run as a script (design-sync.test.mjs imports the functions above).

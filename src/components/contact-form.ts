@@ -13,7 +13,9 @@
  *   (data-slug); here it fills the hidden `opera` field and the subject, and its × removes it: the
  *   field is cleared and disabled, the subject goes back to the default, `?opera` leaves the URL
  *   (history.replaceState), focus moves to the first field.
- * - Empty access key: after validation, the note "Il modulo non è ancora attivo" (nothing is sent).
+ * - Empty access key: the note "Il modulo non è ancora attivo" stays above the fields and the button
+ *   stays off (with its aria-describedby to the note), as without JS; nothing is ever sent. Should a
+ *   submit still arrive (it cannot from the page), the same note shows after validation.
  * - Honeypot ticked: pretend it worked, send nothing.
  */
 import {
@@ -79,12 +81,14 @@ function setup(root: HTMLElement) {
   let attempted = false;
   let sending = false;
 
-  // Our Italian messages replace the browser's; the button is usable (it is off without JS only
-  // while the form is not active); the no-JS notice is not needed.
+  // Our Italian messages replace the browser's. While the form is not active the markup already
+  // shows the note above the fields and the button is off (described by the note): keep both, so
+  // visitors know before they type. Only an active form gets a usable button.
   form.noValidate = true;
-  submit.disabled = false;
-  submit.removeAttribute('aria-describedby');
-  form.querySelector('[data-contact-offline]')?.remove();
+  if (active) {
+    submit.disabled = false;
+    submit.removeAttribute('aria-describedby');
+  }
 
   const choose = (work: ChosenOpera | null) => {
     chosen = work;

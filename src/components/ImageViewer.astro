@@ -8,6 +8,11 @@
  * are several photos), the counter in the voice font. Arrows and × are text characters, as in the
  * design. Hooks (keep them): data-viewer-stage, -image, -zoom, -close, -announcer; optional -prev,
  * -next, -counter; state classes .is-zoomed and .is-dragging on the dialog.
+ *
+ * Motion: the painting grows from its frame on the page into the viewer and back (a view transition
+ * named `viewer-painting`, timed below while html.tiz-viewer-vt is set; image-viewer.ts). The zoom
+ * button's + and − share one spot and crossfade with a short blur on aria-pressed. None of it with
+ * reduced motion (the global rule in tokens.css; the script checks it too).
  */
 import type { ViewerSource } from './lib/images';
 
@@ -24,8 +29,10 @@ const many = images.length > 1;
 <dialog class="viewer" aria-label={label} data-viewer data-images={JSON.stringify(images)}>
   <div class="viewer__bar viewer__bar--top">
     <button class="tiz-btn tiz-btn--round viewer__button viewer__button--zoom" type="button" aria-pressed="false" data-viewer-zoom>
-      <span class="viewer__zoom-in" aria-hidden="true">+</span>
-      <span class="viewer__zoom-out" aria-hidden="true">−</span>
+      <span class="viewer__zoom-icon" aria-hidden="true">
+        <span class="viewer__zoom-in">+</span>
+        <span class="viewer__zoom-out">−</span>
+      </span>
       <span class="visually-hidden">Ingrandisci</span>
     </button>
     <button class="tiz-btn tiz-btn--round viewer__button viewer__button--close" type="button" autofocus data-viewer-close>
@@ -55,6 +62,20 @@ const many = images.length > 1;
   }
   <p class="visually-hidden" aria-live="polite" data-viewer-announcer></p>
 </dialog>
+
+<style is:global>
+  /* The painting growing from its frame into the viewer and back (image-viewer.ts → #morph): quicker
+     than a page change, since it happens often; the dialog's ground fades in the same time. Only
+     while that transition runs (html.tiz-viewer-vt), so page-to-page transitions keep their timing. */
+  @media (prefers-reduced-motion: no-preference) {
+    html.tiz-viewer-vt::view-transition-group(*),
+    html.tiz-viewer-vt::view-transition-old(*),
+    html.tiz-viewer-vt::view-transition-new(*) {
+      animation-duration: var(--tiz-dur-expand, 350ms);
+      animation-timing-function: var(--tiz-ease-settle);
+    }
+  }
+</style>
 
 <script>
   import { initImageViewers } from './image-viewer';
@@ -152,13 +173,32 @@ const many = images.length > 1;
     font-size: 30px;
   }
 
+  /* + and − in one grid cell: the change is a crossfade with a short blur, never a hard swap. */
+  .viewer__zoom-icon {
+    display: grid;
+    place-items: center;
+  }
+
+  .viewer__zoom-in,
+  .viewer__zoom-out {
+    grid-area: 1 / 1;
+    transition:
+      opacity var(--tiz-dur-icon, 150ms) ease,
+      filter var(--tiz-dur-icon, 150ms) ease,
+      transform var(--tiz-dur-icon, 150ms) var(--tiz-ease-settle);
+  }
+
   .viewer__zoom-out,
   .viewer__button[aria-pressed='true'] .viewer__zoom-in {
-    display: none;
+    opacity: 0;
+    filter: blur(3px);
+    transform: scale(0.8);
   }
 
   .viewer__button[aria-pressed='true'] .viewer__zoom-out {
-    display: inline;
+    opacity: 1;
+    filter: none;
+    transform: none;
   }
 
   .viewer__counter {

@@ -6,7 +6,10 @@
  *   <BaseLayout title="Opere" description="…" path="opere/">…</BaseLayout>
  *
  * - `title`: the page name; the layout appends " — Tiziana Tschudi Belloli". Omit it on the home page
- *   ("Tiziana Tschudi Belloli — TIZ").
+ *   ("Tiziana Tschudi Belloli (TIZ), pittrice a Lostallo", lib/home.ts → homeTitle).
+ * - `fullTitle`: the whole <title> as it is, instead of the pattern (Chi sono: lib/home.ts → chiTitle).
+ * - `jsonLd`: the page's own schema.org nodes; every page also gets the WebSite and the Person
+ *   (lib/structured-data.ts → siteGraph; a page's own Person replaces the plain one).
  * - `path`: route without base path, ending with "/" ("" = home). `null` = no canonical (404).
  * - `ogImage`: sharing image; default = the cover of the first hero work (lib/opere.ts → firstHeroWork).
  * - `footerVariant`: "home" for the large home footer (SiteFooter).
@@ -27,10 +30,13 @@ import { SITE, IS_PREVIEW, absoluteUrl, withBase } from '../components/lib/site'
 import { FIRMA } from '../components/lib/firma';
 import { altText, firstHeroWork, getPublishedOpere } from '../components/lib/opere';
 import { socialImage, type SocialImage } from '../components/lib/images';
-import { jsonLdScript, type JsonLd } from '../components/lib/structured-data';
+import { jsonLdScript, siteGraph, type JsonLd } from '../components/lib/structured-data';
+import { homeTitle } from '../components/lib/home';
 
 interface Props {
   title?: string;
+  /** The whole <title>, used as it is (overrides `title`). */
+  fullTitle?: string;
   description: string;
   path: string | null;
   ogImage?: SocialImage;
@@ -44,6 +50,7 @@ interface Props {
 
 const {
   title,
+  fullTitle: wholeTitle,
   description,
   path,
   ogImage,
@@ -54,7 +61,7 @@ const {
   headerBack,
 } = Astro.props;
 
-const fullTitle = title ? `${title} — ${SITE.nome}` : `${SITE.nome} — ${SITE.firma}`;
+const fullTitle = wholeTitle ?? (title ? `${title} — ${SITE.nome}` : homeTitle(SITE.nome, SITE.firma));
 const canonical = path === null ? undefined : absoluteUrl(withBase(path));
 
 const fallbackCover = ogImage ? undefined : firstHeroWork(await getPublishedOpere());
@@ -116,7 +123,7 @@ const image =
     <meta name="theme-color" content="#f3ecdf" />
     <meta name="generator" content={Astro.generator} />
 
-    {jsonLd.length > 0 && <script type="application/ld+json" set:html={jsonLdScript(jsonLd)} />}
+    <script type="application/ld+json" set:html={jsonLdScript(siteGraph(jsonLd))} />
   </head>
   <body>
     <a class="skip-link" href="#contenuto">Vai al contenuto</a>

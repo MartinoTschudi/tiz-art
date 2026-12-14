@@ -3,7 +3,8 @@
  * About the artist (frames 1h desktop, 1i phone): her portrait with an ocra brushstroke and the note
  * "nello studio" — or, without a portrait, the first hero painting, uncropped, captioned «titolo», anno
  * and linked to its page — next to "chi sono", her name (h1), the motto (last word in rosso), her bio
- * (`profilo.bio`, plain text) and the links to the works and to the contact page.
+ * (`profilo.bio`, plain text) and the two links: «Scrivimi» (the dark button: the contact page is the
+ * page's main call) and «Vedi le opere →» (the marker).
  *
  * Desktop (≥ 1024): picture left (it stays in view while the long bio scrolls, when the window is tall
  * enough), text right (max 620px). Below 1024 everything stacks: "chi sono" + name, the picture, then
@@ -22,6 +23,7 @@ import { altText, excerpt, firstHeroWork, getProfilo, getPublishedOpere, operaPa
 import { mottoParts, splitLastWord } from '../components/lib/composition';
 import { socialImage } from '../components/lib/images';
 import { filmJsonLd, personJsonLd } from '../components/lib/structured-data';
+import { chiTitle } from '../components/lib/home';
 import { FILM_PATH, MOSTRA } from '../components/lib/film';
 import filmPoster from '../assets/video/noi-donna-2023.jpg';
 
@@ -46,7 +48,7 @@ const filmUrl = absoluteUrl(withBase(FILM_PATH));
 ---
 
 <BaseLayout
-  title="Chi sono"
+  fullTitle={chiTitle(SITE.nome)}
   description={description}
   path="chi-sono/"
   ogImage={portraitShare ?? workShare}
@@ -102,8 +104,8 @@ const filmUrl = absoluteUrl(withBase(FILM_PATH));
           )
         }
         <p class="chi__links">
-          <a class="tiz-btn tiz-btn--dark" href={routes.opere}>Vedi le opere</a>
-          <a class="tiz-marker" href={routes.contatti}>Scrivimi <span aria-hidden="true">→</span></a>
+          <a class="tiz-btn tiz-btn--dark" href={routes.contatti}>Scrivimi</a>
+          <a class="tiz-marker" href={routes.opere}>Vedi le opere <span aria-hidden="true">→</span></a>
         </p>
       </div>
     </div>
