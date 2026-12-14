@@ -5,7 +5,8 @@
 //   (tokens.css, ArtworkGallery, ArtworkPager, ChiFigure, ChiFilm, HomeHero, HomeQuote, the Opera page
 //   grid);
 // - the film's file and its size limit: lib/film.ts and CONTRACTS §5.6;
-// - her signature: the drawing src/assets/firma.svg and the favicon made from it.
+// - her signature: the drawing src/assets/firma.svg and the favicons made from it;
+// - the motion of the home hero (the LCP painting is never faded in) and of page changes.
 // A CSS-only change that breaks one of these pairs fails here instead of silently making every
 // `sizes` attribute (or the admin's colour swatches) wrong.
 import { describe, test } from 'node:test';
@@ -17,7 +18,7 @@ import { CHI_BOXES } from '../../src/components/lib/chi.ts';
 import { FILM_BOXES, FILM_MAX_BYTES, FILM_PATH } from '../../src/components/lib/film.ts';
 import { HERO_SIZES, QUOTE_SIZES } from '../../src/components/lib/home.ts';
 import { COLORI } from '../../public/admin/js/model.js';
-import { currentFaviconSvg } from '../dev/site-icons.mjs';
+import { currentFaviconSvg, icoFromPng } from '../dev/site-icons.mjs';
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const TOKENS = read('src/styles/tokens.css');
@@ -293,7 +294,55 @@ describe('Her signature (src/assets/firma.svg) and the site icons', () => {
 
   test('public/favicon.svg is what scripts/dev/site-icons.mjs writes from it and from --tiz-lino / --tiz-rosso', async () => {
     const { svg, lino } = await currentFaviconSvg();
-    assert.equal(read('public/favicon.svg'), svg, 'run: node scripts/dev/site-icons.mjs (and commit the three icons)');
+    assert.equal(read('public/favicon.svg'), svg, 'run: node scripts/dev/site-icons.mjs (and commit the four icons)');
     assert.ok(read('src/layouts/BaseLayout.astro').includes(`<meta name="theme-color" content="${lino}" />`), 'theme-color = --tiz-lino');
+  });
+
+  test('public/favicon.ico is favicon-32.png in an ICO container (one 32 × 32 PNG entry)', () => {
+    const png = readFileSync(new URL('../../public/favicon-32.png', import.meta.url));
+    const ico = readFileSync(new URL('../../public/favicon.ico', import.meta.url));
+    assert.deepEqual(ico, icoFromPng(png, 32), 'run: node scripts/dev/site-icons.mjs (and commit the icons)');
+    assert.equal(ico.readUInt16LE(2), 1, 'type: icon');
+    assert.equal(ico.readUInt16LE(4), 1, 'one image');
+    assert.equal(ico.readUInt32LE(18), 22, 'the PNG right after the header');
+    assert.deepEqual(ico.subarray(22, 30), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), 'PNG signature');
+  });
+});
+
+describe('Motion: the LCP painting and page changes', () => {
+  test('the home hero\'s large painting is never faded in: no settle delay, a transform-only keyframe', () => {
+    const hero = read('src/components/home/HomeHero.astro');
+    assert.match(hero, /large: \{ stroke: '[\d.]+s', settle: '0s' \}/);
+    assert.match(styleOf('src/components/home/HomeHero.astro'), /\.home-hero__work--large \.home-hero__link \{\s*animation-name: tiz-settle-in-place;/);
+    const keyframes = /@keyframes tiz-settle-in-place \{([\s\S]*?)\n\}/.exec(TOKENS)?.[1];
+    assert.ok(keyframes, 'tokens.css has @keyframes tiz-settle-in-place');
+    assert.doesNotMatch(keyframes, /opacity/);
+  });
+
+  test('the hero dot beats a few times, then rests', () => {
+    const dot = /\.home-hero__dot \{([^}]*)\}/.exec(styleOf('src/components/home/HomeHero.astro'))[1];
+    assert.match(dot, /animation: tiz-beat var\(--tiz-dur-beat\) ease-in-out [\d.]+s 3;/);
+    assert.doesNotMatch(dot, /infinite/);
+  });
+
+  test('page changes: the root crossfades in --tiz-dur-page, the painting morph keeps --tiz-dur-fade', () => {
+    const css = read('src/styles/global.css');
+    assert.match(css, /::view-transition-new\(\*\) \{\s*animation-duration: var\(--tiz-dur-fade\);/);
+    assert.match(css, /::view-transition-new\(root\) \{\s*animation-duration: var\(--tiz-dur-page\);/);
+    // A painting on one side only (prev / next between works) fades with the page, not in 700 ms.
+    assert.match(css, /::view-transition-old\(\*\):only-child,\s*::view-transition-new\(\*\):only-child \{\s*animation-duration: var\(--tiz-dur-page\);/);
+    const ms = (name) => Number(new RegExp(`${name}: (\\d+)ms;`).exec(TOKENS)[1]);
+    assert.ok(ms('--tiz-dur-page') <= 300 && ms('--tiz-dur-page') < ms('--tiz-dur-fade'));
+  });
+
+  test('the phone menu is quick: links in place within 400 ms, a short fade on close', () => {
+    const ms = (name) => Number(new RegExp(`${name}: (\\d+)ms;`).exec(TOKENS)[1]);
+    const lastLink = ms('--tiz-menu-delay') + 2 * ms('--tiz-menu-stagger') + ms('--tiz-dur-menu-settle');
+    assert.ok(lastLink <= 400, `third link settled at ${lastLink} ms`);
+    assert.ok(ms('--tiz-dur-menu-stroke') <= 400);
+    assert.ok(ms('--tiz-dur-menu-close') <= 200);
+    const header = read('src/components/SiteHeader.astro');
+    assert.match(header, /matchMedia\('\(prefers-reduced-motion: reduce\)'\)/, 'the JS-timed close fade honours reduced motion');
+    assert.doesNotMatch(header, /toggle\.textContent =/, 'the label crossfades, no hard text swap');
   });
 });

@@ -3,16 +3,24 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DESCRIPTION_MAX,
   HERO_SIZES,
   HOME_INTRO,
   MOTTO_FLOW_CHARS,
+  PLACE,
   QUOTE_SIZES,
   allWorksLabel,
+  artworkAlt,
+  chiTitle,
   firstName,
   heroNote,
+  homeDescription,
+  homeTitle,
   longestLine,
   mottoFlows,
+  operaByLine,
   opereCountNote,
+  opereDescription,
   quoteAttribution,
 } from '../../src/components/lib/home.ts';
 
@@ -91,5 +99,67 @@ describe('Opere note', () => {
 
   test('one work: "1 tela, appesa come nello studio"', () => {
     assert.deepEqual(opereCountNote(1), { short: '1 tela', rest: ', appesa come nello studio' });
+  });
+});
+
+describe('findable as a painter (CONTRACTS 5.2 / 5.3)', () => {
+  const NOME = 'Tiziana Tschudi Belloli';
+  const FIRMA = 'TIZ';
+  const chars = (text) => [...text].length;
+
+  test('the place is a town and a region, never a street', () => {
+    assert.deepEqual(PLACE, { town: 'Lostallo', region: 'Moesano', canton: 'Grigioni', cantonCode: 'GR', country: 'CH' });
+  });
+
+  test('home title: name, signature, «pittrice a Lostallo», about 60 characters at most', () => {
+    assert.equal(homeTitle(NOME, FIRMA), 'Tiziana Tschudi Belloli (TIZ), pittrice a Lostallo');
+    assert.ok(chars(homeTitle(NOME, FIRMA)) <= 60);
+  });
+
+  test('Chi sono title', () => {
+    assert.equal(chiTitle(NOME), 'Chi sono: la pittrice Tiziana Tschudi Belloli');
+  });
+
+  test('home description: a written line, within the limit', () => {
+    const text = homeDescription(NOME, FIRMA);
+    assert.equal(
+      text,
+      'TIZ, Tiziana Tschudi Belloli: pittrice di Lostallo, nel Moesano (Grigioni). Volti e corpi di donna in acrilico e olio. Guarda le opere e scrivimi.',
+    );
+    assert.ok(chars(text) <= DESCRIPTION_MAX);
+  });
+
+  test('Opere description: painter, place, technique, the series when they fit; 120–155 characters', () => {
+    const one = opereDescription(NOME, FIRMA, ['noi, DONNA.']);
+    assert.equal(
+      one,
+      'Le opere della pittrice Tiziana Tschudi Belloli (TIZ), da Lostallo nel Moesano: volti e corpi di donna in acrilico e olio, tra cui la serie «noi, DONNA.».',
+    );
+    const none = opereDescription(NOME, FIRMA, []);
+    assert.equal(
+      none,
+      'Le opere della pittrice Tiziana Tschudi Belloli (TIZ), da Lostallo nel Moesano: volti e corpi di donna in acrilico e olio. Guarda le tele e scrivimi.',
+    );
+    // Too many series for the limit: the first one alone, else none.
+    assert.match(opereDescription(NOME, FIRMA, ['noi, DONNA.', 'Paesaggi']), /la serie «noi, DONNA\.»\.$/);
+    assert.equal(opereDescription(NOME, FIRMA, ['Una serie con un nome lunghissimo, davvero troppo lungo']), none);
+    for (const text of [one, none]) {
+      assert.ok(chars(text) >= 120 && chars(text) <= DESCRIPTION_MAX, text);
+      assert.match(text, /pittrice/);
+      assert.match(text, /acrilico e olio/);
+      assert.match(text, /Lostallo/);
+    }
+  });
+
+  test('artwork without text: named as a work of the painter, town only', () => {
+    assert.equal(operaByLine(NOME), 'Un’opera della pittrice Tiziana Tschudi Belloli, Lostallo.');
+  });
+
+  test('alt text with the technique when set, unchanged without it, details numbered', () => {
+    const guardami = { titolo: 'Guardami!', tecnica: 'Acrilico su tela', anno: 2023 };
+    assert.equal(artworkAlt(guardami, NOME), '«Guardami!», acrilico su tela, Tiziana Tschudi Belloli, 2023');
+    assert.equal(artworkAlt(guardami, NOME, 2), '«Guardami!», acrilico su tela, Tiziana Tschudi Belloli, 2023, dettaglio 2');
+    assert.equal(artworkAlt({ titolo: 'Mucca', tecnica: '', anno: 2026 }, NOME), '«Mucca», Tiziana Tschudi Belloli, 2026');
+    assert.equal(artworkAlt({ titolo: 'Mucca', tecnica: '  ', anno: null }, NOME, 1), '«Mucca», Tiziana Tschudi Belloli, dettaglio 1');
   });
 });

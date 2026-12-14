@@ -2,6 +2,7 @@
 // through Node's type stripping. No network, no live src/content.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   FROM_NAME,
   MESSAGES,
@@ -138,5 +139,29 @@ describe('isSent', () => {
     assert.equal(isSent(400, { success: true }), false);
     assert.equal(isSent(500, null), false);
     assert.equal(isSent(200, null), false);
+  });
+});
+
+describe('the form while it is not active (empty Web3Forms key)', () => {
+  const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+  const markup = read('src/components/ContactForm.astro');
+  const script = read('src/components/contact-form.ts');
+
+  test('the note stands above the fields, so visitors know before they type', () => {
+    const note = markup.indexOf('data-contact-offline>');
+    assert.ok(note > 0, 'the note is in the markup');
+    assert.ok(note < markup.indexOf('id="contatto-nome"'), 'before the first field');
+    assert.doesNotMatch(markup, /:global\(\.js\) \.status--offline \{\s*display: none;/, 'not hidden when JS runs');
+  });
+
+  test('the script keeps the note and the disabled button; only an active form gets a usable button', () => {
+    assert.doesNotMatch(script, /\[data-contact-offline\]'\)\?\.remove\(\)/);
+    assert.match(script, /if \(active\) \{\s*submit\.disabled = false;\s*submit\.removeAttribute\('aria-describedby'\);\s*\}/);
+    assert.match(markup, /disabled=\{!active\}\s*aria-describedby=\{active \? undefined : 'contatto-offline'\}/);
+  });
+
+  test('the privacy note links to the privacy page under the base path', () => {
+    assert.match(markup, /const privacy = routes\.privacy;/);
+    assert.match(markup, /<a href=\{privacy\}>pagina sulla privacy<\/a>/);
   });
 });

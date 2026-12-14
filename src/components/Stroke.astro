@@ -17,7 +17,9 @@
  * - `class`: extra class, e.g. to change the duration from a parent with :global().
  *
  * It wipes in from left to right on load (1100 ms); inside a [data-reveal] element it waits until the
- * element is revealed. The cycles for lists (SWL / SWT / SWR) are in lib/composition.ts (strokeAt).
+ * element is revealed. A parent can skip the wipe with `animation: none` through :global(), e.g. on a
+ * page entered through a view transition (html.tiz-vt-in, as the Opera stage does in ArtworkGallery).
+ * The cycles for lists (SWL / SWT / SWR) are in lib/composition.ts (strokeAt).
  * The rough edge is the #tiz-rough SVG filter in BaseLayout.
  */
 interface Props {

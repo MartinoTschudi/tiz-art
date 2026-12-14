@@ -1,5 +1,7 @@
 /**
- * Copy and small text rules of the Home page (frames 1b / 1c) and the Opere list (1d / 1e / 1l).
+ * Copy and small text rules of the Home page (frames 1b / 1c) and the Opere list (1d / 1e / 1l), and
+ * the search-engine copy every page shares (CONTRACTS 5.2 / 5.3): the titles and descriptions that say
+ * who she is (a painter) and where she paints, and the alt text of a painting.
  *
  * Pure functions on plain data: no `astro:*` imports and only erasable TypeScript, so
  * `scripts/test/home.test.mjs` imports this file directly through Node's type stripping.
@@ -82,4 +84,73 @@ export interface CountNote {
 export function opereCountNote(count: number): CountNote {
   const one = count === 1;
   return { short: one ? '1 tela' : `${count} tele`, rest: one ? ', appesa come nello studio' : ', appese come nello studio' };
+}
+
+// ── Findable as a painter (CONTRACTS 5.3) ──
+
+/**
+ * Where she lives and paints: the town and the region only, never a street (CONTRACTS 5.1). Used in
+ * the titles and descriptions and as the `homeLocation` of the Person JSON-LD (lib/structured-data.ts).
+ */
+export const PLACE = {
+  town: 'Lostallo',
+  /** The valley, as she says it: «nel Moesano». */
+  region: 'Moesano',
+  canton: 'Grigioni',
+  /** schema.org addressRegion / addressCountry. */
+  cantonCode: 'GR',
+  country: 'CH',
+} as const;
+
+/** Most search engines show about this many characters of a description. */
+export const DESCRIPTION_MAX = 155;
+
+/** The home page's <title>: "Tiziana Tschudi Belloli (TIZ), pittrice a Lostallo" (50 characters). */
+export function homeTitle(nome: string, firma: string): string {
+  return `${nome} (${firma}), pittrice a ${PLACE.town}`;
+}
+
+/** The home page's meta description: a written line (site copy), not an excerpt of her bio. */
+export function homeDescription(nome: string, firma: string): string {
+  return `${firma}, ${nome}: pittrice di ${PLACE.town}, nel ${PLACE.region} (${PLACE.canton}). Volti e corpi di donna in acrilico e olio. Guarda le opere e scrivimi.`;
+}
+
+/** The whole <title> of Chi sono: "Chi sono: la pittrice Tiziana Tschudi Belloli". */
+export function chiTitle(nome: string): string {
+  return `Chi sono: la pittrice ${nome}`;
+}
+
+/**
+ * The meta description of Opere (at most DESCRIPTION_MAX characters): who painted them, where, in
+ * what, then the series («tra cui la serie «noi, DONNA.».»; only the first when all of them do not
+ * fit), or, without a series that fits, «Guarda le tele e scrivimi.».
+ */
+export function opereDescription(nome: string, firma: string, serie: readonly string[]): string {
+  const base = `Le opere della pittrice ${nome} (${firma}), da ${PLACE.town} nel ${PLACE.region}: volti e corpi di donna in acrilico e olio`;
+  const fits = (text: string) => [...text].length <= DESCRIPTION_MAX;
+  const named = (names: readonly string[]) =>
+    `${base}, tra cui ${names.length > 1 ? 'le serie' : 'la serie'} ${names.map((name) => `«${name}»`).join(', ')}.`;
+  if (serie.length > 0 && fits(named(serie))) return named(serie);
+  if (serie.length > 1 && fits(named(serie.slice(0, 1)))) return named(serie.slice(0, 1));
+  return `${base}. Guarda le tele e scrivimi.`;
+}
+
+/** The end of an artwork's description when the work has no text: "Un’opera della pittrice …, Lostallo." */
+export function operaByLine(nome: string): string {
+  return `Un’opera della pittrice ${nome}, ${PLACE.town}.`;
+}
+
+/**
+ * Alt text of a painting (CONTRACTS 5.2): «Guardami!», acrilico su tela, Tiziana Tschudi Belloli, 2023.
+ * The technique only when set (lower case, as in a sentence), the year only when known; the extra
+ * photos of a work end with ", dettaglio N" (`imageIndex` ≥ 1).
+ */
+export function artworkAlt(
+  { titolo, tecnica, anno }: { titolo: string; tecnica: string; anno: number | null | undefined },
+  nome: string,
+  imageIndex = 0,
+): string {
+  const parts = [`«${titolo}»`, tecnica.trim().toLowerCase(), nome, anno ? String(anno) : ''].filter(Boolean);
+  if (imageIndex > 0) parts.push(`dettaglio ${imageIndex}`);
+  return parts.join(', ');
 }

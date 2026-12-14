@@ -303,10 +303,27 @@ a:hover {
     navigation: auto;
   }
 
+  /* The named groups are the paintings (view-transition-name: opera-<slug>): their morph keeps the
+     700 ms. The page itself (root) only crossfades, quickly: a page change, prev / next between works
+     included, should not hold up the visitor. A named argument outweighs (*), so root wins below. */
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation-duration: var(--tiz-dur-fade);
     animation-timing-function: var(--tiz-ease-settle);
+  }
+
+  ::view-transition-group(root),
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: var(--tiz-dur-page);
+  }
+
+  /* A painting on one side only (prev / next between works: opera-a leaves, opera-b arrives) has
+     nothing to morph into: it just fades with the page, or the transition, which takes no clicks,
+     would still last 700 ms. Real morphs (old and new both present) keep --tiz-dur-fade. */
+  ::view-transition-old(*):only-child,
+  ::view-transition-new(*):only-child {
+    animation-duration: var(--tiz-dur-page);
   }
 }

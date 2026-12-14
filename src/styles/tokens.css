@@ -163,17 +163,24 @@
   --tiz-dur-stroke: 1100ms; /* brushstroke wipe */
   --tiz-dur-write: 1200ms; /* handwriting reveal */
   --tiz-dur-settle: 800ms; /* painting settles; stagger 90ms */
-  --tiz-dur-fade: 700ms; /* opera crossfade, view transitions */
+  --tiz-dur-fade: 700ms; /* opera crossfade, the painting's morph in a view transition */
+  --tiz-dur-page: 300ms; /* site: the page itself in a view transition (root crossfade) */
+  --tiz-dur-icon: 150ms; /* site: icon crossfade with blur (viewer zoom + / −) */
+  --tiz-dur-expand: 350ms; /* site: the painting growing from its frame into the viewer and back */
   /* site */
   --tiz-dur-lift: 300ms; /* hover lift of works in lists */
   --tiz-dur-beat: 1600ms; /* the dot after "cuore" */
   --tiz-stagger: 90ms; /* between paintings that settle together */
   --tiz-lift: -6px;
-  /* site: the phone menu (frame 1c-menu): a faster stroke, links settling at 150 / 220 / 290 ms */
-  --tiz-dur-menu-stroke: 700ms;
-  --tiz-dur-menu-settle: 500ms;
-  --tiz-menu-delay: 150ms;
-  --tiz-menu-stagger: 70ms;
+  /* site: the phone menu (frame 1c-menu), opened often, so kept short: a fast stroke, links starting
+     at 30 / 60 / 90 ms (the last is in place at 340 ms), a short fade on close, the Menu / Chiudi
+     label crossfading with a blur */
+  --tiz-dur-menu-stroke: 400ms;
+  --tiz-dur-menu-settle: 250ms;
+  --tiz-menu-delay: 30ms;
+  --tiz-menu-stagger: 30ms;
+  --tiz-dur-menu-close: 150ms;
+  --tiz-dur-menu-label: 180ms;
 
   /* Real-scale factor: canvas width px = cm × k */
   --tiz-k: 2.2; /* phone; 2.0 tablet; 2.3 desktop */
@@ -224,6 +231,17 @@
   }
   to {
     opacity: 1;
+    transform: none;
+  }
+}
+
+/* The settle without the fade: for a painting that must be visible from the first frame (the home
+   hero's large work, the page's LCP element). */
+@keyframes tiz-settle-in-place {
+  from {
+    transform: translateY(22px) scale(0.985);
+  }
+  to {
     transform: none;
   }
 }

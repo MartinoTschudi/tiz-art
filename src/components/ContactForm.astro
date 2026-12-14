@@ -12,9 +12,11 @@
  * - Without JavaScript: a normal POST to Web3Forms with the fields it expects (access_key, subject,
  *   from_name, name, email, message, botcheck, redirect); Web3Forms then sends the visitor to
  *   /contatti/grazie/ (absolute URL, base path included).
- * - Empty access key (src/data/sito.json): the form renders; after validation, sending shows
- *   "Il modulo non è ancora attivo" (the build prints a warning). Without JS that notice shows at once
- *   and the button is off, so nothing is posted to Web3Forms in vain.
+ * - Empty access key (src/data/sito.json): the form renders with the note "Il modulo non è ancora
+ *   attivo" above the fields, with and without JS, so visitors know before they type, and the button
+ *   is off (nothing is posted to Web3Forms in vain; the build prints a warning). The site has no other
+ *   way to reach her, so the note offers none.
+ * - The privacy note under the button links to the privacy page (/privacy/).
  *
  * Hooks for the script: [data-contact] (root), form[data-contact-form] (data-active),
  * script[data-contact-opere], [data-opera-chip] (+ data-slug, [data-opera-thumb], [data-opera-title],
@@ -38,6 +40,8 @@ interface Props {
 const { opere, labelledBy } = Astro.props;
 const active = SITE.web3formsAccessKey !== '';
 const redirect = absoluteUrl(routes.contattiGrazie);
+// The privacy page (src/pages/privacy.astro), base path included.
+const privacy = routes.privacy;
 
 // The chip's thumbnail box (CSS px, desktop; CSS scales it down on phones). The painting is fitted
 // inside it, never cropped: 64 px high, or lower when it is very wide. The file is twice that size
@@ -79,6 +83,15 @@ const worksJson = JSON.stringify(works).replace(/</g, '\\u003c');
     <input type="hidden" name="redirect" value={redirect} />
     {/* Title + URL of the chosen work; disabled (not sent) while none is chosen. */}
     <input type="hidden" name="opera" value="" disabled />
+
+    {
+      !active && (
+        <p class="status status--offline" id="contatto-offline" data-tone="inactive" data-contact-offline>
+          <strong class="status__title">{MESSAGES.inactiveTitle}</strong>{' '}
+          <span>Per ora i messaggi non partono.</span>
+        </p>
+      )
+    }
 
     <div class="chip" hidden data-opera-chip>
       <span class="chip__thumb" data-opera-thumb></span>
@@ -182,7 +195,7 @@ const worksJson = JSON.stringify(works).replace(/</g, '\\u003c');
       <p class="privacy">
         Nome, <span class="nowrap">e-mail</span> e messaggio servono solo per risponderti: li ricevo
         per <span class="nowrap">e-mail</span> tramite il servizio Web3Forms, che può trattarli all’estero.
-        Non li uso per nient’altro.
+        Non li uso per nient’altro. I dettagli nella <a href={privacy}>pagina sulla privacy</a>.
       </p>
       {/* Last in the form, with the height of the tallest message reserved (see .actions__slot): a
           message never moves anything, and while there is none the space is part of the margin
@@ -192,14 +205,6 @@ const worksJson = JSON.stringify(works).replace(/</g, '\\u003c');
           <strong class="status__title" data-status-title></strong>{' '}
           <span data-status-text></span>
         </p>
-        {
-          !active && (
-            <p class="status status--offline" id="contatto-offline" data-tone="inactive" data-contact-offline>
-              <strong class="status__title">{MESSAGES.inactiveTitle}</strong>{' '}
-              <span>Per ora i messaggi non partono.</span>
-            </p>
-          )
-        }
       </div>
     </div>
 
@@ -396,23 +401,19 @@ const worksJson = JSON.stringify(works).replace(/</g, '\\u003c');
     padding: 0 30px;
   }
 
-  /* Off only without JS while the form is not active (the note under it says why). */
+  /* Off while the form is not active (the note above the fields says why). */
   .actions__submit:disabled {
     cursor: not-allowed;
   }
 
-  /* Reserved for the tallest message the form can show: while it is not active, the not-active note
-     (title + two lines, 85 px at 320 px and in the 1024 px column); once active, the failure line
-     (65 px on phones, 44 px from 640). The slot may reach 40 px into the space under the form
+  /* Reserved for the tallest message the form can show: the failure line (65 px on phones, 44 px from
+     640). (The not-active note sits above the fields, and while the form is not active the button is
+     off, so nothing ever shows here then.) The slot may reach 40 px into the space under the form
      (contatti/Pagina.astro keeps at least 56 px there), so while it is empty it adds little to the
      margin above the footer, and a message still moves nothing. */
   .actions__slot {
-    min-height: 88px;
-    margin-bottom: -40px;
-  }
-
-  .contact-form[data-active='true'] .actions__slot {
     min-height: 66px;
+    margin-bottom: -40px;
   }
 
   .status {
@@ -452,9 +453,9 @@ const worksJson = JSON.stringify(works).replace(/</g, '\\u003c');
     color: var(--tiz-terra);
   }
 
-  /* The no-JS notice: with the script, the same note appears only after "Invia". */
-  :global(.js) .status--offline {
-    display: none;
+  /* The not-active note above the fields, with or without JS (before anyone types). */
+  .status--offline {
+    margin-bottom: var(--tiz-s4);
   }
 
   .nowrap {
@@ -507,7 +508,7 @@ const worksJson = JSON.stringify(works).replace(/</g, '\\u003c');
       align-self: stretch;
     }
 
-    .contact-form[data-active='true'] .actions__slot {
+    .actions__slot {
       min-height: 44px;
     }
   }

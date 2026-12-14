@@ -13,21 +13,21 @@
  * - The groups continue the hanging cycles (`offset`), so strokes keep alternating from one group to
  *   the next, and only the first 3 works of the page load eagerly.
  * - Without any series: ONE list, no headings (as before collections existed).
+ * - After the last work one line to the contact page: «Un quadro ti ha parlato? Scrivimi →».
  */
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import HungWorks from '../../components/HungWorks.astro';
 import PlainText from '../../components/PlainText.astro';
-import { SITE } from '../../components/lib/site';
+import { SITE, routes } from '../../components/lib/site';
 import { getCollezioni, getPublishedOpere } from '../../components/lib/opere';
 import { groupBySerie, groupHeadingId } from '../../components/lib/collezioni';
-import { opereCountNote } from '../../components/lib/home';
+import { opereCountNote, opereDescription } from '../../components/lib/home';
 
 /** Works above the fold, loaded eagerly. */
 const PRIORITY = 3;
 
 const opere = await getPublishedOpere();
 const { serie, altre } = groupBySerie(opere, await getCollezioni());
-const quoted = serie.map(({ nome }) => `«${nome}»`).join(', ');
 const note = opereCountNote(opere.length);
 
 // The groups in page order, each with the index of its first work in the whole page.
@@ -41,9 +41,7 @@ const groups = [
   return { ...group, offset };
 });
 
-const description =
-  `Tutte le opere di ${SITE.nome} (${SITE.firma})` +
-  (serie.length > 0 ? `, tra cui ${serie.length > 1 ? 'le serie' : 'la serie'} ${quoted}.` : '.');
+const description = opereDescription(SITE.nome, SITE.firma, serie.map(({ nome }) => nome));
 ---
 
 <BaseLayout title="Opere" description={description} path="opere/">
@@ -93,6 +91,16 @@ const description =
         </div>
       )
     }
+    {
+      opere.length > 0 && (
+        <p class="opere__write">
+          Un quadro ti ha parlato?{' '}
+          <a class="tiz-marker" href={routes.contatti}>
+            Scrivimi <span aria-hidden="true">→</span>
+          </a>
+        </p>
+      )
+    }
   </div>
 </BaseLayout>
 
@@ -118,8 +126,9 @@ const description =
     display: none;
   }
 
+  /* The closing line (.opere__write) carries the air above the footer. */
   .opere__list {
-    padding-block: 36px 72px;
+    padding-block: 36px var(--tiz-s6);
   }
 
   /* Groups: a quiet label over each one (a dashed line, the name in body type, the period lighter,
@@ -158,6 +167,17 @@ const description =
     line-height: 1.5;
   }
 
+  /* The last line of the list: a question and the marker link to the contact page. */
+  .opere__write {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--tiz-s1) var(--tiz-s3);
+    padding-bottom: 72px;
+    color: var(--tiz-terra-3);
+    font-size: var(--tiz-body);
+  }
+
   .opere__empty {
     padding-block: 36px 72px;
     font-size: var(--tiz-lead);
@@ -187,7 +207,7 @@ const description =
     }
 
     .opere__list {
-      padding-block: 40px var(--tiz-s8);
+      padding-block: 40px var(--tiz-s7);
     }
 
     .opere__group + .opere__group {
@@ -200,6 +220,17 @@ const description =
 
     .opere__group-title {
       font-size: var(--tiz-lead);
+    }
+
+    .opere__write {
+      justify-content: center;
+      padding-bottom: var(--tiz-s8);
+      font-size: 19px;
+    }
+
+    .opere__write .tiz-marker {
+      padding-inline: var(--tiz-s1);
+      font-size: 19px;
     }
   }
 
