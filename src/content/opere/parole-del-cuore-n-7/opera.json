@@ -1,0 +1,18 @@
+{
+  "titolo": "Parole del cuore n. 7",
+  "anno": 2023,
+  "larghezza": 10,
+  "altezza": 20,
+  "tecnica": "",
+  "collezione": "Parole del cuore",
+  "colore": null,
+  "testo": "Respiro forte\nUn cuore che batte\nDolce attesa",
+  "immagini": [
+    "./01.jpg"
+  ],
+  "ordine": -90,
+  "inEvidenza": false,
+  "pubblicata": true,
+  "creataIl": "2026-12-23T22:25:09.000Z",
+  "aggiornataIl": "2026-12-23T22:25:09.000Z"
+}

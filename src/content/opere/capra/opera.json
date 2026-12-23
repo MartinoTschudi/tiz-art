@@ -1,0 +1,18 @@
+{
+  "titolo": "Capra",
+  "anno": 2024,
+  "larghezza": 60,
+  "altezza": 80,
+  "tecnica": "",
+  "collezione": "Animali",
+  "colore": null,
+  "testo": "L’anima di Crasteira (alpe sopra Soazza).",
+  "immagini": [
+    "./01.jpg"
+  ],
+  "ordine": -400,
+  "inEvidenza": false,
+  "pubblicata": true,
+  "creataIl": "2026-12-23T22:25:09.000Z",
+  "aggiornataIl": "2026-12-23T22:25:09.000Z"
+}

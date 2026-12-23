@@ -1,0 +1,18 @@
+{
+  "titolo": "Parole del cuore n. 5",
+  "anno": 2023,
+  "larghezza": 10,
+  "altezza": 20,
+  "tecnica": "",
+  "collezione": "Parole del cuore",
+  "colore": null,
+  "testo": "Tra i silenzi\nuna foglia che nasce\nè primavera",
+  "immagini": [
+    "./01.jpg"
+  ],
+  "ordine": -110,
+  "inEvidenza": false,
+  "pubblicata": true,
+  "creataIl": "2026-12-23T22:25:09.000Z",
+  "aggiornataIl": "2026-12-23T22:25:09.000Z"
+}
