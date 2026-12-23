@@ -3,7 +3,7 @@
 // anchors and their slug rule (= the admin's), the period and the home note. No live content is read.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NOTE_MAX, groupBySerie, groupHeadingId, serieAnchor, serieNote, serieOf, seriePeriodo } from '../../src/components/lib/collezioni.ts';
+import { NOTE_MAX, groupBySerie, groupHeadingId, pageOrder, serieAnchor, serieNote, serieOf, seriePeriodo } from '../../src/components/lib/collezioni.ts';
 import { collezioneSlug, collezioniWithImplicit, inCollezione } from '../../public/admin/js/model.js';
 
 const SERIE = 'noi, DONNA.';
@@ -140,6 +140,15 @@ describe('ids on /opere/', () => {
     assert.equal(new Set(all).size, all.length, all.join(', '));
     assert.equal(groupHeadingId('serie-senza'), 'titolo-serie-senza');
     assert.ok(sections.includes('serie-senza-titolo'), 'the id the old `${id}-titolo` heading of «Senza» had');
+  });
+});
+
+describe('pageOrder', () => {
+  test('every work once, group after group as on /opere/, the works without a series last', () => {
+    const works = [opera('x'), opera('a', 'Mari'), opera('b', 'Volti'), opera('c', 'Mari'), opera('d', 'Nuova')];
+    const defined = [{ nome: 'Volti', periodo: '', testo: '', inHome: false }, { nome: 'Mari', periodo: '', testo: '', inHome: false }];
+    assert.deepEqual(pageOrder(groupBySerie(works, defined)).map(({ id }) => id), ['b', 'a', 'c', 'd', 'x']);
+    assert.deepEqual(pageOrder(groupBySerie(works.slice(0, 1), defined)).map(({ id }) => id), ['x'], 'without any series: the display order');
   });
 });
 

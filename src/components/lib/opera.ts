@@ -116,7 +116,7 @@ export interface Counter {
   spoken: string;
 }
 
-/** The work's position in the published list: index 0 of 12 → "01 / 12". */
+/** The work's position in the order of the Opere page (collezioni.ts → pageOrder): index 0 of 12 → "01 / 12". */
 export function operaCounter(index: number, total: number): Counter {
   const n = Math.max(0, index) + 1;
   return { text: `${String(n).padStart(2, '0')} / ${total}`, spoken: `Opera ${n} di ${total}` };

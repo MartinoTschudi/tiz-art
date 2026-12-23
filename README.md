@@ -60,7 +60,7 @@ GitHub Pages serves it.
 1. Tiziana saves an artwork in the admin → the admin validates it (CONTRACTS.md §4), resizes the photos in
    the browser (≤ 2400 px JPEG, no EXIF/GPS) and commits `src/content/opere/<slug>/` to `main`.
 2. The push starts **Deploy**: `npm test`, `npm run check:content` (the same rules again, with a clear
-   message per file), `astro build`, upload, deploy. About 1–3 minutes (3–5 when the converted images are not in the cache,
+   message per file), `astro build`, upload, deploy. About 1–3 minutes (roughly 10–15 when the converted images are not in the cache,
    e.g. after a change to package-lock.json or astro.config.mjs).
 3. The admin follows the latest Deploy run and shows "Pubblicazione in corso…" → "Online ✓".
 4. If any step fails, nothing is published and the previous version stays online; the admin shows

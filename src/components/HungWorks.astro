@@ -11,9 +11,9 @@
  *   gutter and are clipped at its outer edge, so they never cause horizontal scrolling.
  * - Each painting is cm × k px wide (k = --tiz-k: 2.3 ≥ 1024, 2.0 at 640–1023, 2.2 below), never
  *   wider than the list; 100 cm when `larghezza` is missing (then no size line). Height = the photo.
- *   The caption is at least 120 px wide (the narrowest real work, 60 cm at k 2.0), so a small canvas
- *   keeps its real scale while its title still reads in whole words; the painting then sits at the
- *   left of its item.
+ *   Never narrower than 80 px (MIN_HUNG_PX, 40 cm at k 2.0): a 10 cm picture would be a 23 px speck.
+ *   The caption is at least 120 px wide (60 cm at k 2.0), so a small canvas keeps its real scale
+ *   while its title still reads in whole words; the painting then sits at the left of its item.
  * - ≥ 640: wrapped rows with the MT margin-top cycle; < 640: one column with the AL align cycle.
  * - Even indexes get a stroke in the work's paint (lib/opere.ts → operaPaint). `offset` shifts all
  *   the cycles (e.g. to continue a list). As in the frames, the stroke is 80 % × 70 % of the painting
@@ -146,11 +146,11 @@ const items = opere.map((opera, i) => {
     color: var(--tiz-rosso);
   }
 
-  /* The painting at real scale, with its stroke behind it. */
+  /* The painting at real scale (at least MIN_HUNG_PX of composition.ts), with its stroke behind it. */
   .tiz-hung__art {
     position: relative;
     isolation: isolate;
-    width: min(var(--real), 100%);
+    width: min(max(var(--real), 80px), 100%);
   }
 
   /* What the stroke's % refer to: the painting and a 60 px caption allowance under it (the frames
