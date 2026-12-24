@@ -1,0 +1,18 @@
+{
+  "titolo": "Dea",
+  "anno": 2023,
+  "larghezza": 120,
+  "altezza": 120,
+  "tecnica": "",
+  "collezione": "Volti",
+  "colore": null,
+  "testo": "La Dea della fortuna, della giustizia, del mistero. Vulnerabile, sexy ed austera, una Dea.",
+  "immagini": [
+    "./01.jpg"
+  ],
+  "ordine": -330,
+  "inEvidenza": false,
+  "pubblicata": true,
+  "creataIl": "2026-12-23T22:25:09.000Z",
+  "aggiornataIl": "2026-12-23T22:25:09.000Z"
+}

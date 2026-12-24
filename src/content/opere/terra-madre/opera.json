@@ -1,0 +1,18 @@
+{
+  "titolo": "Terra Madre",
+  "anno": 2023,
+  "larghezza": 120,
+  "altezza": 120,
+  "tecnica": "",
+  "collezione": "Volti",
+  "colore": null,
+  "testo": "Ascoltami! sto piangendo\nAnnusami! puzzo\nToccami! sto seccando\nAssaggiami! non ho più sapore\nGuardami! sto morendo\n\nAIUTAMI SONO TUA MADRE (TERRA)!!!",
+  "immagini": [
+    "./01.jpg"
+  ],
+  "ordine": -340,
+  "inEvidenza": false,
+  "pubblicata": true,
+  "creataIl": "2026-12-23T22:25:09.000Z",
+  "aggiornataIl": "2026-12-23T22:25:09.000Z"
+}

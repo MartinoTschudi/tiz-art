@@ -207,7 +207,7 @@ export function renderList(app) {
       const list = ordering.map((s) => bySlug.get(s)).filter(Boolean);
       const home = homeSlugs(list);
       children.push(
-        h('p', { class: 'hint order-hint' }, 'Usa le frecce per spostare le opere. Sul sito appaiono in quest’ordine; la ★ segna le opere in home. Alla fine tocca «Salva l’ordine».'),
+        h('p', { class: 'hint order-hint' }, 'Usa le frecce per spostare le opere. Sul sito quest’ordine vale dentro ogni collezione; la ★ segna le opere in home. Alla fine tocca «Salva l’ordine».'),
         h('div', { class: 'rows' }, list.map((o, i) => orderRow(o, i, list.length, home.has(o.slug)))),
       );
     } else {

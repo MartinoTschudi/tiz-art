@@ -5,7 +5,43 @@
       "periodo": "2023",
       "testo": "Sorellanza, coraggio, gioventù, istinto. Donne che chiudono gli occhi per guardarsi dentro.",
       "inHome": true
+    },
+    {
+      "nome": "Animali",
+      "periodo": "",
+      "testo": "",
+      "inHome": false
+    },
+    {
+      "nome": "Volti",
+      "periodo": "",
+      "testo": "",
+      "inHome": false
+    },
+    {
+      "nome": "Presenze",
+      "periodo": "2015–2020",
+      "testo": "",
+      "inHome": false
+    },
+    {
+      "nome": "Corpi",
+      "periodo": "2015–2023",
+      "testo": "",
+      "inHome": false
+    },
+    {
+      "nome": "Orizzonti",
+      "periodo": "",
+      "testo": "",
+      "inHome": false
+    },
+    {
+      "nome": "Parole del cuore",
+      "periodo": "2023",
+      "testo": "Ogni quadro rappresenta il legame che ognuno di noi ha con la propria madre. Quel filo invisibile tra cuore e cuore che non è possibile dividere. Le piccole opere sono contraddistinte da una breve componente poetica Haiku.",
+      "inHome": false
     }
   ],
-  "aggiornatoIl": "2026-12-07T12:00:00.000Z"
+  "aggiornatoIl": "2026-12-23T22:25:09.000Z"
 }

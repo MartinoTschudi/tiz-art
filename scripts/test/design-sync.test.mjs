@@ -12,7 +12,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { GUTTERS, PAGE_MAX, PAINTS, PAINT_CYCLE, REAL_SCALE } from '../../src/components/lib/composition.ts';
+import { GUTTERS, MIN_HUNG_PX, PAGE_MAX, PAINTS, PAINT_CYCLE, REAL_SCALE } from '../../src/components/lib/composition.ts';
 import { PAGER_THUMB_H, STAGE, THUMB_H } from '../../src/components/lib/opera.ts';
 import { CHI_BOXES } from '../../src/components/lib/chi.ts';
 import { FILM_BOXES, FILM_MAX_BYTES, FILM_PATH } from '../../src/components/lib/film.ts';
@@ -112,6 +112,12 @@ describe('page frame and real scale (tokens.css)', () => {
       assert.equal(Number(prop(css, '--tiz-k').replace(/\s*\/\*.*$/, '')), k, `k from ${minWidth}`);
       assert.equal(gutter, GUTTERS.find((g) => g.minWidth === minWidth).gutter);
     }
+  });
+});
+
+describe('Hung lists (HungWorks)', () => {
+  test('the narrowest a painting hangs = MIN_HUNG_PX', () => {
+    assert.match(styleOf('src/components/HungWorks.astro'), new RegExp(`width: min\\(max\\(var\\(--real\\), ${MIN_HUNG_PX}px\\), 100%\\);`));
   });
 });
 

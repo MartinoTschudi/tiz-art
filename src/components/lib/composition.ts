@@ -101,10 +101,16 @@ export const REAL_SCALE = [
 ] as const;
 /** Width used for the layout when a work has no `larghezza` (the size text is then hidden). */
 export const DEFAULT_CM = 100;
+/**
+ * The narrowest a painting hangs (px): a 40 cm canvas at k 2.0. Wider works keep their real scale; a
+ * smaller one (the 10 × 20 cm of «Parole del cuore» would be 23 px) is shown larger than life, and
+ * is still the smallest thing on the wall. Keep in step with .tiz-hung__art in HungWorks.astro.
+ */
+export const MIN_HUNG_PX = 80;
 
 /**
- * `sizes` for a painting shown at real scale (`min(cm × k px, 100%)` inside a .container), without
- * min() so every browser understands it. Example (100 cm):
+ * `sizes` for a painting shown at real scale (`min(max(cm × k px, MIN_HUNG_PX), 100%)` inside a
+ * .container), without min() / max() so every browser understands it. Example (100 cm):
  * "(min-width: 1024px) 230px, (min-width: 640px) 200px, (min-width: 260px) 220px, calc(100vw - 40px)".
  */
 export function realScaleSizes(cm: number | null | undefined): string {
@@ -113,7 +119,7 @@ export function realScaleSizes(cm: number | null | undefined): string {
   let upper = Infinity; // an earlier entry already answers for viewports ≥ upper
   const when = (from: number) => (from > 0 ? `(min-width: ${from}px) ` : '');
   for (const { minWidth, k, gutter } of REAL_SCALE) {
-    const px = Math.round(width * k);
+    const px = Math.max(Math.round(width * k), MIN_HUNG_PX);
     const full = px + 2 * gutter; // viewport width from which the painting has its full real-scale size
     if (minWidth === 1024 && px > PAGE_MAX - 2 * gutter) {
       parts.push(`${when(PAGE_MAX)}${PAGE_MAX - 2 * gutter}px`);

@@ -7,6 +7,7 @@
  *   (under the facts, so it stays next to the painting however long the text is), her text + her
  *   signature (assets/firma.svg; no block at all when the text is empty); then previous / next.
  *   The series name links to its group on Opere (`/opere/#serie-<slug>`, lib/collezioni.ts).
+ *   The number and previous / next follow the order of the Opere page (lib/collezioni.ts → pageOrder).
  * - 640–1023: the same, stacked.
  * - < 640: the header shows "← Opere" + TIZ (BaseLayout headerBack); the painting in a 440 px box,
  *   "{nn} / {total} · {collezione}", title, "anno · misure" / tecnica, the text; previous / next and
@@ -22,7 +23,7 @@ import PlainText from '../../components/PlainText.astro';
 import Firma from '../../components/Firma.astro';
 import { SITE, absoluteUrl, routes } from '../../components/lib/site';
 import { altText, getCollezioni, getPublishedOpere, neighbours, operaDescription, operaPaintVar, type Opera } from '../../components/lib/opere';
-import { groupBySerie, serieOf } from '../../components/lib/collezioni';
+import { groupBySerie, pageOrder, serieOf } from '../../components/lib/collezioni';
 import { fullImageUrl, socialImage } from '../../components/lib/images';
 import { artworkJsonLd } from '../../components/lib/structured-data';
 import { operaCounter } from '../../components/lib/opera';
@@ -40,13 +41,15 @@ interface Props {
 const { opera } = Astro.props;
 const { data } = opera;
 const published = await getPublishedOpere();
-const { prev, next } = neighbours(published, opera.id);
+const groups = groupBySerie(published, await getCollezioni());
+const ordered = pageOrder(groups);
+const { prev, next } = neighbours(ordered, opera.id);
 const counter = operaCounter(
-  published.findIndex(({ id }) => id === opera.id),
-  published.length,
+  ordered.findIndex(({ id }) => id === opera.id),
+  ordered.length,
 );
 // The work's series (matched by slug, any spelling of its name) with the anchor of its group on Opere.
-const serie = serieOf(groupBySerie(published, await getCollezioni()).serie, opera.id);
+const serie = serieOf(groups.serie, opera.id);
 const hasText = data.testo.trim() !== '';
 const ask = routes.contattiOpera(opera.id);
 // A title over 40 characters (up to 120 are allowed) gets the next smaller size.

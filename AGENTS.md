@@ -68,8 +68,8 @@ or assets, also the `/tiz-art/` build above. These are the same checks Deploy ru
   targets ≥ 44 px. It reads data only from the GitHub API, never from the deployed site.
 - **Deploy**: keep the file name `deploy.yml` (the admin reads its runs by name), `permissions` minimal, the
   official actions on their newest major version. `.github/workflows/image-cache.yml` reads the
-  Astro image cache every day so GitHub does not delete it after 7 quiet days (a cold build takes 3–5
-  minutes instead of about 1); its cache key step, path and runner must equal deploy.yml's
+  Astro image cache every day so GitHub does not delete it after 7 quiet days (a cold build takes
+  roughly 10–15 minutes instead of 1–3); its cache key step, path and runner must equal deploy.yml's
   (`scripts/test/workflows.test.mjs`). Dependencies: only `astro`, `@astrojs/sitemap`, `sharp`;
   ask before adding one.
 

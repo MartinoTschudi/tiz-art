@@ -1,0 +1,19 @@
+{
+  "titolo": "Corpo a corpo",
+  "anno": 2018,
+  "larghezza": 40,
+  "altezza": 70,
+  "tecnica": "",
+  "collezione": "Corpi",
+  "colore": null,
+  "testo": "",
+  "immagini": [
+    "./01.jpg",
+    "./02.jpg"
+  ],
+  "ordine": -200,
+  "inEvidenza": false,
+  "pubblicata": true,
+  "creataIl": "2026-12-23T22:25:09.000Z",
+  "aggiornataIl": "2026-12-23T22:25:09.000Z"
+}

@@ -135,6 +135,15 @@ export function groupBySerie<T extends SerieWork>(published: readonly T[], colle
   return { serie, altre };
 }
 
+/**
+ * Every published work once, in the order of the Opere page: series after series, then the works
+ * without one. The artwork pages count and link previous / next in this order, so the first painting
+ * on Opere is «01 / n» and "Successiva" is the painting hanging next to it.
+ */
+export function pageOrder<T extends SerieWork>({ serie, altre }: Raggruppate<T>): T[] {
+  return [...serie.flatMap(({ opere }) => opere), ...altre];
+}
+
 /** The series a work belongs to (by its id), or undefined. */
 export function serieOf<T extends SerieWork & { id: string }>(serie: readonly Serie<T>[], id: string): Serie<T> | undefined {
   return serie.find(({ opere }) => opere.some((work) => work.id === id));

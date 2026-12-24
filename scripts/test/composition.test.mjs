@@ -7,6 +7,7 @@ import {
   AL,
   GUTTERS,
   LONG_TITLE,
+  MIN_HUNG_PX,
   MT,
   PAINT_CYCLE,
   SWL,
@@ -94,6 +95,12 @@ describe('hung by eye', () => {
     assert.equal(realScaleSizes(100), '(min-width: 1024px) 230px, (min-width: 640px) 200px, (min-width: 260px) 220px, calc(100vw - 40px)');
     assert.equal(realScaleSizes(150), '(min-width: 1024px) 345px, (min-width: 640px) 300px, (min-width: 370px) 330px, calc(100vw - 40px)');
     assert.equal(realScaleSizes(60), '(min-width: 1024px) 138px, (min-width: 640px) 120px, (min-width: 172px) 132px, calc(100vw - 40px)');
+  });
+
+  test('a small work never hangs narrower than MIN_HUNG_PX; from 40 cm the real scale holds', () => {
+    assert.equal(MIN_HUNG_PX, 80);
+    assert.equal(realScaleSizes(40), '(min-width: 1024px) 92px, (min-width: 640px) 80px, (min-width: 128px) 88px, calc(100vw - 40px)');
+    assert.equal(realScaleSizes(10), '(min-width: 1024px) 80px, (min-width: 640px) 80px, (min-width: 120px) 80px, calc(100vw - 40px)');
   });
 
   test('missing cm → 100 cm', () => {

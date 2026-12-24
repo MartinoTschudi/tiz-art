@@ -32,7 +32,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40 # a build without the image cache converts every photo: roughly 10–15 minutes with 63 photos
     permissions:
       contents: read # check out the code
       pages: read # actions/configure-pages reads the site address

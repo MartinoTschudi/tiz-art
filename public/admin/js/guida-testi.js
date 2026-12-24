@@ -508,14 +508,15 @@ export const GUIDA = [
       {
         titolo: 'Tocca «Salva l’ordine»',
         testo: [
-          'Sul sito i quadri appaiono in quest’ordine. Con «Annulla» lasci tutto com’era.',
-          'I quadri nuovi vanno sempre in cima.',
+          'Sul sito quest’ordine vale dentro ogni collezione. Con «Annulla» lasci tutto com’era.',
+          'Un quadro nuovo è il primo della sua collezione. Senza collezione va in fondo, tra le «Altre opere».',
         ],
         vedi: [
           { tipo: 'secondario', testo: 'Annulla' },
           { tipo: 'primario', testo: 'Salva l’ordine', icona: 'check' },
         ],
         tasti: ['Salva l’ordine', 'Annulla'],
+        altri: ['Altre opere'],
       },
     ],
   },

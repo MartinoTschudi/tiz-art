@@ -244,7 +244,8 @@ lista. Il colore non tocca mai il quadro: la foto resta com’è.
 3. Alla fine tocca **Salva l’ordine** (oppure **Annulla**: se hai già spostato qualcosa, l’admin ti chiede
    prima di buttare via gli spostamenti).
 
-Sul sito le opere appaiono in quest’ordine. Le opere nuove vanno sempre in cima.
+Sul sito i quadri di una collezione stanno insieme: quest’ordine vale dentro ogni collezione. Un’opera
+nuova è la prima della sua collezione; senza collezione va in fondo alla pagina, tra le «Altre opere».
 
 ## 10a. Le collezioni
 
@@ -344,7 +345,7 @@ Niente panico: quello che hai salvato non si perde. Quasi sempre basta **Riprova
 | «Il telefono non è riuscito a raddrizzare la foto» oppure «… a preparare la foto» | La foto è rimasta com’era. Chiudi le altre app e tocca di nuovo lo stesso pulsante. |
 | «I punti si incrociano o sono troppo vicini», «I quattro punti non formano un quadro» oppure il pulsante **Raddrizza** resta spento | Metti un punto su ciascun angolo del quadro. Il pulsante si accende quando la linea bianca tra i punti è intera (non tratteggiata) e hai spostato almeno un punto. |
 | «Problema nell’ultima pubblicazione» | Le tue modifiche sono salvate. Chiama Martino: lui vede il problema con **Dettagli**. |
-| «Pubblicazione in corso…» per più di 15 minuti | Chiama Martino. |
+| «Pubblicazione in corso…» per più di 30 minuti | Chiama Martino. Ogni tanto il sito riprepara tutte le foto: un quarto d’ora è normale. |
 | L’app resta bianca o dice che non c’è connessione | Chiudi l’app (scorri verso l’alto dal fondo dello schermo e spingila via) e riaprila quando hai di nuovo rete. |
 
 **Per qualsiasi dubbio: chiama Martino.** Telefono perso o password detta a qualcuno? Avvisa subito Martino.

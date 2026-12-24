@@ -1,0 +1,18 @@
+{
+  "titolo": "Piccoli pensieri",
+  "anno": 2018,
+  "larghezza": 30,
+  "altezza": 30,
+  "tecnica": "",
+  "collezione": "Volti",
+  "colore": null,
+  "testo": "",
+  "immagini": [
+    "./01.jpg"
+  ],
+  "ordine": -360,
+  "inEvidenza": false,
+  "pubblicata": false,
+  "creataIl": "2026-12-23T22:25:09.000Z",
+  "aggiornataIl": "2026-12-23T22:25:09.000Z"
+}
